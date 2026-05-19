@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import roomescape.controller.dto.ErrorResponse;
+import roomescape.exception.AuthenticationException;
 import roomescape.exception.BusinessRuleViolationException;
 import roomescape.exception.ConflictException;
 import roomescape.exception.NotFoundException;
@@ -15,6 +16,13 @@ import roomescape.exception.NotFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(AuthenticationException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse authenticationExceptionHandle(AuthenticationException e) {
+        log.warn("AuthenticationException 발생: {}", e.getMessage());
+        return new ErrorResponse(e.getMessage());
+    }
 
     @ExceptionHandler(NotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
