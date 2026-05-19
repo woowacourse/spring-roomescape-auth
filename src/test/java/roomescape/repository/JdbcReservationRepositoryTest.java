@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
@@ -32,23 +33,25 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("예약을 저장하면 id가 채번되어 반환된다")
     void save() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
 
         Reservation saved = reservationRepository.save(
-                new Reservation(null, "브라운", DATE, time, theme));
+                new Reservation(null, member, DATE, time, theme));
 
         assertThat(saved.getId()).isNotNull();
-        assertThat(saved.getName()).isEqualTo("브라운");
+        assertThat(saved.getMember().getId()).isEqualTo(member.getId());
     }
 
     @Test
     @DisplayName("모든 예약을 조회한다")
     void findAll() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        insertReservation("브라운", DATE, time, theme);
-        insertReservation("리사", DATE, time, theme);
+        insertReservation(member, DATE, time, theme);
+        insertReservation(member, DATE, time, theme);
 
         List<Reservation> reservations = reservationRepository.findAll();
 
@@ -56,25 +59,28 @@ class JdbcReservationRepositoryTest {
     }
 
     @Test
-    @DisplayName("이름으로 예약을 조회한다")
-    void findByName() {
+    @DisplayName("회원 id로 예약을 조회한다")
+    void findByMemberId() {
+        Member brown = insertMember("브라운", "brown@roomescape.com");
+        Member lisa = insertMember("리사", "lisa@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        insertReservation("브라운", DATE, time, theme);
-        insertReservation("리사", DATE, time, theme);
+        insertReservation(brown, DATE, time, theme);
+        insertReservation(lisa, DATE, time, theme);
 
-        List<Reservation> reservations = reservationRepository.findByName("브라운");
+        List<Reservation> reservations = reservationRepository.findByMemberId(brown.getId());
 
         assertThat(reservations).hasSize(1);
-        assertThat(reservations.get(0).getName()).isEqualTo("브라운");
+        assertThat(reservations.get(0).getMember().getName()).isEqualTo("브라운");
     }
 
     @Test
     @DisplayName("id로 예약을 조회한다")
     void findById() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        Reservation saved = insertReservation("브라운", DATE, time, theme);
+        Reservation saved = insertReservation(member, DATE, time, theme);
 
         assertThat(reservationRepository.findById(saved.getId())).isPresent();
         assertThat(reservationRepository.findById(999L)).isEmpty();
@@ -83,13 +89,14 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("예약을 수정한다")
     void update() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        Reservation saved = insertReservation("브라운", DATE, time, theme);
+        Reservation saved = insertReservation(member, DATE, time, theme);
 
         LocalDate newDate = LocalDate.of(2099, 1, 1);
         reservationRepository.update(
-                new Reservation(saved.getId(), "브라운", newDate, time, theme));
+                new Reservation(saved.getId(), member, newDate, time, theme));
 
         Reservation updated = reservationRepository.findById(saved.getId()).orElseThrow();
         assertThat(updated.getDate()).isEqualTo(newDate);
@@ -98,9 +105,10 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("id로 예약을 삭제한다")
     void deleteById() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        Reservation saved = insertReservation("브라운", DATE, time, theme);
+        Reservation saved = insertReservation(member, DATE, time, theme);
 
         reservationRepository.deleteById(saved.getId());
 
@@ -110,9 +118,10 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("id 존재 여부를 확인한다")
     void existsById() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        Reservation saved = insertReservation("브라운", DATE, time, theme);
+        Reservation saved = insertReservation(member, DATE, time, theme);
 
         assertThat(reservationRepository.existsById(saved.getId())).isTrue();
         assertThat(reservationRepository.existsById(999L)).isFalse();
@@ -121,9 +130,10 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("날짜+시간+테마 조합의 예약 존재 여부를 확인한다")
     void existsByDateAndTimeIdAndThemeId() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        insertReservation("브라운", DATE, time, theme);
+        insertReservation(member, DATE, time, theme);
 
         assertThat(reservationRepository.existsByDateAndTimeIdAndThemeId(DATE, time.getId(), theme.getId()))
                 .isTrue();
@@ -134,9 +144,10 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("특정 예약을 제외한 날짜+시간+테마 조합의 예약 존재 여부를 확인한다")
     void existsByDateAndTimeIdAndThemeIdAndIdNot() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        Reservation saved = insertReservation("브라운", DATE, time, theme);
+        Reservation saved = insertReservation(member, DATE, time, theme);
 
         assertThat(reservationRepository.existsByDateAndTimeIdAndThemeIdAndIdNot(
                 DATE, time.getId(), theme.getId(), saved.getId())).isFalse();
@@ -147,9 +158,10 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("시간을 사용하는 예약 존재 여부를 확인한다")
     void existsByTimeId() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        insertReservation("브라운", DATE, time, theme);
+        insertReservation(member, DATE, time, theme);
 
         assertThat(reservationRepository.existsByTimeId(time.getId())).isTrue();
         assertThat(reservationRepository.existsByTimeId(999L)).isFalse();
@@ -158,12 +170,22 @@ class JdbcReservationRepositoryTest {
     @Test
     @DisplayName("테마를 사용하는 예약 존재 여부를 확인한다")
     void existsByThemeId() {
+        Member member = insertMember("브라운", "brown@roomescape.com");
         ReservationTime time = insertTime(LocalTime.of(10, 0));
         Theme theme = insertTheme("무인도 탈출");
-        insertReservation("브라운", DATE, time, theme);
+        insertReservation(member, DATE, time, theme);
 
         assertThat(reservationRepository.existsByThemeId(theme.getId())).isTrue();
         assertThat(reservationRepository.existsByThemeId(999L)).isFalse();
+    }
+
+    private Member insertMember(String name, String email) {
+        jdbcTemplate.update(
+                "INSERT INTO member (name, email, password) VALUES (?, ?, ?)",
+                name, email, "password"
+        );
+        long id = jdbcTemplate.queryForObject("SELECT MAX(id) FROM member", Long.class);
+        return new Member(id, name, email, "password");
     }
 
     private ReservationTime insertTime(LocalTime startAt) {
@@ -181,12 +203,12 @@ class JdbcReservationRepositoryTest {
         return new Theme(id, name, "설명", "https://example.com/thumb.jpg");
     }
 
-    private Reservation insertReservation(String name, LocalDate date, ReservationTime time, Theme theme) {
+    private Reservation insertReservation(Member member, LocalDate date, ReservationTime time, Theme theme) {
         jdbcTemplate.update(
-                "INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                name, date.toString(), time.getId(), theme.getId()
+                "INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                member.getId(), date.toString(), time.getId(), theme.getId()
         );
         long id = jdbcTemplate.queryForObject("SELECT MAX(id) FROM reservation", Long.class);
-        return new Reservation(id, name, date, time, theme);
+        return new Reservation(id, member, date, time, theme);
     }
 }

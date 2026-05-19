@@ -50,15 +50,15 @@ public class UserReservationService {
         return reservationService.create(command);
     }
 
-    public List<ReservationResult> findByName(String name) {
-        return reservationRepository.findByName(name).stream()
+    public List<ReservationResult> findByMember(Long memberId) {
+        return reservationRepository.findByMemberId(memberId).stream()
                 .map(ReservationResult::from)
                 .toList();
     }
 
-    public void cancel(Long id, String name) {
+    public void cancel(Long id, Long memberId) {
         Reservation reservation = findReservation(id);
-        validateOwner(reservation, name);
+        validateOwner(reservation, memberId);
         validateNotPast(
                 reservation.getDate(),
                 reservation.getTime().getStartAt(),
@@ -69,7 +69,7 @@ public class UserReservationService {
 
     public ReservationResult update(ReservationUpdateCommand command) {
         Reservation reservation = findReservation(command.id());
-        validateOwner(reservation, command.name());
+        validateOwner(reservation, command.memberId());
 
         ReservationTime newTime = reservationTimeRepository.findById(command.timeId())
                 .orElseThrow(() -> {
@@ -82,7 +82,7 @@ public class UserReservationService {
 
         Reservation updated = new Reservation(
                 reservation.getId(),
-                reservation.getName(),
+                reservation.getMember(),
                 command.date(),
                 newTime,
                 reservation.getTheme()
@@ -99,8 +99,8 @@ public class UserReservationService {
                 });
     }
 
-    private void validateOwner(Reservation reservation, String name) {
-        if (!reservation.getName().equals(name)) {
+    private void validateOwner(Reservation reservation, Long memberId) {
+        if (!reservation.getMember().getId().equals(memberId)) {
             throw new UnauthorizedReservationException("본인의 예약이 아닙니다");
         }
     }

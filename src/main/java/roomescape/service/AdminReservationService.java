@@ -4,14 +4,17 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
+import roomescape.repository.MemberRepository;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
 import roomescape.repository.ThemeRepository;
 import roomescape.service.dto.ReservationCreateCommand;
 import roomescape.service.dto.ReservationResult;
+import roomescape.service.exception.MemberNotFoundException;
 import roomescape.service.exception.ReservationConflictException;
 import roomescape.service.exception.ReservationNotFoundException;
 import roomescape.service.exception.ReservationTimeNotFoundException;
@@ -25,17 +28,19 @@ public class AdminReservationService {
     private final ReservationRepository reservationRepository;
     private final ReservationTimeRepository reservationTimeRepository;
     private final ThemeRepository themeRepository;
+    private final MemberRepository memberRepository;
 
     public AdminReservationService(
             ReservationRepository reservationRepository,
             ReservationTimeRepository reservationTimeRepository,
-            ThemeRepository themeRepository
+            ThemeRepository themeRepository,
+            MemberRepository memberRepository
     ) {
         this.reservationRepository = reservationRepository;
         this.reservationTimeRepository = reservationTimeRepository;
         this.themeRepository = themeRepository;
+        this.memberRepository = memberRepository;
     }
-
 
     public List<ReservationResult> findAll() {
         return reservationRepository.findAll().stream()
@@ -58,12 +63,19 @@ public class AdminReservationService {
                             "존재하지 않는 테마입니다: themeId=" + command.themeId());
                 });
 
+        Member member = memberRepository.findById(command.memberId())
+                .orElseThrow(() -> {
+                    log.warn("존재하지 않는 회원으로 예약 생성 시도: memberId={}", command.memberId());
+                    return new MemberNotFoundException(
+                            "존재하지 않는 회원입니다: memberId=" + command.memberId());
+                });
+
         validateNoConflict(command);
 
-        Reservation reservation = new Reservation(null, command.name(), command.date(), time, theme);
+        Reservation reservation = new Reservation(null, member, command.date(), time, theme);
         Reservation saved = reservationRepository.save(reservation);
-        log.info("예약 생성 완료: reservationId={}, name={}, date={}, timeId={}, themeId={}",
-                saved.getId(), saved.getName(), saved.getDate(), command.timeId(), command.themeId());
+        log.info("예약 생성 완료: reservationId={}, memberId={}, date={}, timeId={}, themeId={}",
+                saved.getId(), member.getId(), saved.getDate(), command.timeId(), command.themeId());
         return ReservationResult.from(saved);
     }
 

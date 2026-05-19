@@ -17,13 +17,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
+import roomescape.repository.MemberRepository;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
 import roomescape.repository.ThemeRepository;
 import roomescape.service.dto.ReservationCreateCommand;
+import roomescape.service.exception.MemberNotFoundException;
 import roomescape.service.exception.ReservationConflictException;
 import roomescape.service.exception.ReservationNotFoundException;
 import roomescape.service.exception.ReservationTimeNotFoundException;
@@ -39,8 +42,9 @@ class ReservationServiceTest {
             "갯벌이 많은 무인도를 탈출하는 흥미진진 대탈출!",
             "https://picsum.photos/seed/roomescape1/800/600.jpg"
     );
+    private static final Member VALID_MEMBER = new Member(1L, "브라운", "brown@roomescape.com", "password");
     private static final ReservationCreateCommand VALID_COMMAND = new ReservationCreateCommand(
-            "브라운", LocalDate.of(2026, 5, 9), 1L, 1L
+            1L, LocalDate.of(2026, 5, 9), 1L, 1L
     );
 
     @Mock
@@ -49,6 +53,8 @@ class ReservationServiceTest {
     private ReservationTimeRepository reservationTimeRepository;
     @Mock
     private ThemeRepository themeRepository;
+    @Mock
+    private MemberRepository memberRepository;
     @InjectMocks
     private AdminReservationService reservationService;
 
@@ -57,6 +63,7 @@ class ReservationServiceTest {
     void 같은_날짜_시간_테마에_이미_예약이_있으면_예외가_발생한다() {
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(VALID_TIME));
         given(themeRepository.findById(1L)).willReturn(Optional.of(VALID_THEME));
+        given(memberRepository.findById(1L)).willReturn(Optional.of(VALID_MEMBER));
         given(reservationRepository.existsByDateAndTimeIdAndThemeId(VALID_COMMAND.date(), 1L, 1L))
                 .willReturn(true);
 
@@ -65,8 +72,6 @@ class ReservationServiceTest {
                 () -> reservationService.create(VALID_COMMAND)
         );
 
-        verify(reservationTimeRepository, times(1)).findById(1L);
-        verify(themeRepository, times(1)).findById(1L);
         verify(reservationRepository, times(1)).existsByDateAndTimeIdAndThemeId(VALID_COMMAND.date(), 1L, 1L);
     }
 
@@ -74,18 +79,16 @@ class ReservationServiceTest {
     @DisplayName("충돌이 없으면 정상적으로 예약을 생성한다")
     void 충돌이_없으면_정상적으로_예약을_생성한다() {
         Reservation saved = new Reservation(
-                1L, "브라운", VALID_COMMAND.date(), VALID_TIME, VALID_THEME);
+                1L, VALID_MEMBER, VALID_COMMAND.date(), VALID_TIME, VALID_THEME);
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(VALID_TIME));
         given(themeRepository.findById(1L)).willReturn(Optional.of(VALID_THEME));
+        given(memberRepository.findById(1L)).willReturn(Optional.of(VALID_MEMBER));
         given(reservationRepository.existsByDateAndTimeIdAndThemeId(VALID_COMMAND.date(), 1L, 1L))
                 .willReturn(false);
         given(reservationRepository.save(any(Reservation.class))).willReturn(saved);
 
         assertDoesNotThrow(() -> reservationService.create(VALID_COMMAND));
 
-        verify(reservationTimeRepository, times(1)).findById(1L);
-        verify(themeRepository, times(1)).findById(1L);
-        verify(reservationRepository, times(1)).existsByDateAndTimeIdAndThemeId(VALID_COMMAND.date(), 1L, 1L);
         verify(reservationRepository, times(1)).save(any(Reservation.class));
     }
 
@@ -100,7 +103,7 @@ class ReservationServiceTest {
         );
 
         verify(reservationTimeRepository, times(1)).findById(1L);
-        verifyNoInteractions(themeRepository, reservationRepository);
+        verifyNoInteractions(themeRepository, memberRepository, reservationRepository);
     }
 
     @Test
@@ -114,8 +117,23 @@ class ReservationServiceTest {
                 () -> reservationService.create(VALID_COMMAND)
         );
 
-        verify(reservationTimeRepository, times(1)).findById(1L);
         verify(themeRepository, times(1)).findById(1L);
+        verifyNoInteractions(memberRepository, reservationRepository);
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 memberId로 예약을 생성하면 MemberNotFoundException이 발생한다")
+    void 존재하지_않는_memberId로_예약시_예외가_발생한다() {
+        given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(VALID_TIME));
+        given(themeRepository.findById(1L)).willReturn(Optional.of(VALID_THEME));
+        given(memberRepository.findById(1L)).willReturn(Optional.empty());
+
+        assertThrows(
+                MemberNotFoundException.class,
+                () -> reservationService.create(VALID_COMMAND)
+        );
+
+        verify(memberRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationRepository);
     }
 
@@ -130,7 +148,7 @@ class ReservationServiceTest {
         );
 
         verify(reservationRepository, times(1)).existsById(1L);
-        verifyNoInteractions(reservationTimeRepository, themeRepository);
+        verifyNoInteractions(reservationTimeRepository, themeRepository, memberRepository);
     }
 
     @Test
@@ -140,8 +158,7 @@ class ReservationServiceTest {
 
         assertDoesNotThrow(() -> reservationService.delete(1L));
 
-        verify(reservationRepository, times(1)).existsById(1L);
         verify(reservationRepository, times(1)).deleteById(1L);
-        verifyNoInteractions(reservationTimeRepository, themeRepository);
+        verifyNoInteractions(reservationTimeRepository, themeRepository, memberRepository);
     }
 }

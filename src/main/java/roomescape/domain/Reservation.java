@@ -4,39 +4,32 @@ import java.time.LocalDate;
 import roomescape.domain.exception.DomainValidationException;
 
 public class Reservation {
-    private static final int MAX_NAME_LENGTH = 30;
 
     private final Long id;
-    private final String name;
+    private final Member member;
     private final LocalDate date;
     private final ReservationTime time;
-
     private final Theme theme;
 
-    public Reservation(Long id, String name, LocalDate date, ReservationTime time, Theme theme) {
-        validate(name, date, time, theme);
+    public Reservation(Long id, Member member, LocalDate date, ReservationTime time, Theme theme) {
+        validate(member, date, time, theme);
         this.id = id;
-        this.name = name;
+        this.member = member;
         this.date = date;
         this.time = time;
         this.theme = theme;
     }
 
-    private static void validate(String name, LocalDate date, ReservationTime time, Theme theme) {
-        validateName(name);
+    private static void validate(Member member, LocalDate date, ReservationTime time, Theme theme) {
+        validateMember(member);
         validateDate(date);
         validateTime(time);
         validateTheme(theme);
     }
 
-    private static void validateName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new DomainValidationException("예약자 이름은 비어 있을 수 없습니다.");
-        }
-        if (name.length() > MAX_NAME_LENGTH) {
-            throw new DomainValidationException(
-                    "예약자 이름은 " + MAX_NAME_LENGTH + "자를 초과할 수 없습니다."
-            );
+    private static void validateMember(Member member) {
+        if (member == null) {
+            throw new DomainValidationException("예약자는 비어 있을 수 없습니다.");
         }
     }
 
@@ -62,8 +55,8 @@ public class Reservation {
         return id;
     }
 
-    public String getName() {
-        return name;
+    public Member getMember() {
+        return member;
     }
 
     public LocalDate getDate() {

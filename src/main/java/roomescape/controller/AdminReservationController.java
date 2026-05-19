@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import roomescape.controller.dto.ReservationRequest;
+import roomescape.controller.dto.AdminReservationRequest;
 import roomescape.controller.dto.ReservationResponse;
 import roomescape.service.AdminReservationService;
 import roomescape.service.dto.ReservationResult;
@@ -35,7 +35,7 @@ public class AdminReservationController {
     }
 
     @PostMapping()
-    public ReservationResponse create(@RequestBody @Valid ReservationRequest request) {
+    public ReservationResponse create(@RequestBody @Valid AdminReservationRequest request) {
         ReservationResult saved = reservationService.create(request.toCommand());
         return ReservationResponse.from(saved);
     }

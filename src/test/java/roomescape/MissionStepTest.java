@@ -93,8 +93,12 @@ public class MissionStepTest {
                 .then().log().all()
                 .statusCode(200);
 
+        jdbcTemplate.update(
+                "INSERT INTO member (name, email, password) VALUES (?, ?, ?)",
+                "브라운", "brown@roomescape.com", "password");
+
         Map<String, Object> reservation = new HashMap<>();
-        reservation.put("name", "브라운");
+        reservation.put("memberId", 1);
         reservation.put("date", "2023-08-05");
         reservation.put("timeId", 1);
         reservation.put("themeId", 1);
@@ -144,8 +148,12 @@ public class MissionStepTest {
                 .body("size()", is(1))
                 .body("[0].startAt", is("10:00"));
 
+        jdbcTemplate.update(
+                "INSERT INTO member (name, email, password) VALUES (?, ?, ?)",
+                "브라운", "brown@roomescape.com", "password");
+
         Map<String, Object> reservation = new HashMap<>();
-        reservation.put("name", "브라운");
+        reservation.put("memberId", 1);
         reservation.put("date", date);
         reservation.put("timeId", 1);
         reservation.put("themeId", 1);

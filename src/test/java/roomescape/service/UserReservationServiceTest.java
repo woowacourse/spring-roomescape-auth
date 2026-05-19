@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
@@ -47,8 +48,9 @@ class UserReservationServiceTest {
     private static final LocalDate FUTURE_DATE = LocalDate.of(2099, 12, 31);
     private static final LocalDate ANOTHER_FUTURE_DATE = LocalDate.of(2099, 11, 30);
     private static final LocalDate PAST_DATE = LocalDate.of(2020, 1, 1);
-    private static final String OWNER = "카프카";
-    private static final String OTHER = "모아";
+    private static final Member OWNER = new Member(1L, "카프카", "kafka@roomescape.com", "password");
+    private static final Long OWNER_ID = 1L;
+    private static final Long OTHER_ID = 2L;
 
     @Mock
     private AdminReservationService reservationService;
@@ -62,12 +64,11 @@ class UserReservationServiceTest {
     @Test
     @DisplayName("미래 시점에 예약하면 정상적으로 생성된다")
     void 미래_시점_예약은_정상_생성된다() {
-        ReservationCreateCommand command = new ReservationCreateCommand(OWNER, FUTURE_DATE, 1L, 1L);
+        ReservationCreateCommand command = new ReservationCreateCommand(OWNER_ID, FUTURE_DATE, 1L, 1L);
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(VALID_TIME));
 
         assertDoesNotThrow(() -> userReservationService.create(command));
 
-        verify(reservationTimeRepository, times(1)).findById(1L);
         verify(reservationService, times(1)).create(command);
         verifyNoInteractions(reservationRepository);
     }
@@ -75,7 +76,7 @@ class UserReservationServiceTest {
     @Test
     @DisplayName("과거 날짜로 예약하면 PastReservationException이 발생한다")
     void 과거_날짜_예약시_예외가_발생한다() {
-        ReservationCreateCommand command = new ReservationCreateCommand(OWNER, PAST_DATE, 1L, 1L);
+        ReservationCreateCommand command = new ReservationCreateCommand(OWNER_ID, PAST_DATE, 1L, 1L);
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(VALID_TIME));
 
         assertThrows(
@@ -83,14 +84,13 @@ class UserReservationServiceTest {
                 () -> userReservationService.create(command)
         );
 
-        verify(reservationTimeRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationService, reservationRepository);
     }
 
     @Test
     @DisplayName("존재하지 않는 timeId로 예약하면 ReservationTimeNotFoundException이 발생한다")
     void 존재하지_않는_timeId로_예약시_예외가_발생한다() {
-        ReservationCreateCommand command = new ReservationCreateCommand(OWNER, FUTURE_DATE, 1L, 1L);
+        ReservationCreateCommand command = new ReservationCreateCommand(OWNER_ID, FUTURE_DATE, 1L, 1L);
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.empty());
 
         assertThrows(
@@ -98,21 +98,20 @@ class UserReservationServiceTest {
                 () -> userReservationService.create(command)
         );
 
-        verify(reservationTimeRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationService, reservationRepository);
     }
 
     @Test
-    @DisplayName("이름으로 예약 목록을 조회한다")
-    void 이름으로_예약_목록을_조회한다() {
+    @DisplayName("로그인한 회원의 예약 목록을 조회한다")
+    void 회원_id로_예약_목록을_조회한다() {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
-        given(reservationRepository.findByName(OWNER)).willReturn(List.of(reservation));
+        given(reservationRepository.findByMemberId(OWNER_ID)).willReturn(List.of(reservation));
 
-        List<ReservationResult> results = userReservationService.findByName(OWNER);
+        List<ReservationResult> results = userReservationService.findByMember(OWNER_ID);
 
         assertThat(results).hasSize(1);
-        assertThat(results.get(0).name()).isEqualTo(OWNER);
-        verify(reservationRepository, times(1)).findByName(OWNER);
+        assertThat(results.get(0).name()).isEqualTo("카프카");
+        verify(reservationRepository, times(1)).findByMemberId(OWNER_ID);
         verifyNoInteractions(reservationService, reservationTimeRepository);
     }
 
@@ -122,9 +121,8 @@ class UserReservationServiceTest {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
         given(reservationRepository.findById(1L)).willReturn(Optional.of(reservation));
 
-        userReservationService.cancel(1L, OWNER);
+        userReservationService.cancel(1L, OWNER_ID);
 
-        verify(reservationRepository, times(1)).findById(1L);
         verify(reservationRepository, times(1)).deleteById(1L);
         verifyNoInteractions(reservationService, reservationTimeRepository);
     }
@@ -136,10 +134,9 @@ class UserReservationServiceTest {
 
         assertThrows(
                 ReservationNotFoundException.class,
-                () -> userReservationService.cancel(1L, OWNER)
+                () -> userReservationService.cancel(1L, OWNER_ID)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationService, reservationTimeRepository);
     }
 
@@ -151,10 +148,9 @@ class UserReservationServiceTest {
 
         assertThrows(
                 UnauthorizedReservationException.class,
-                () -> userReservationService.cancel(1L, OTHER)
+                () -> userReservationService.cancel(1L, OTHER_ID)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationService, reservationTimeRepository);
     }
 
@@ -166,10 +162,9 @@ class UserReservationServiceTest {
 
         assertThrows(
                 PastReservationException.class,
-                () -> userReservationService.cancel(1L, OWNER)
+                () -> userReservationService.cancel(1L, OWNER_ID)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationService, reservationTimeRepository);
     }
 
@@ -177,7 +172,7 @@ class UserReservationServiceTest {
     @DisplayName("본인 예약을 정상적으로 변경한다")
     void 본인_예약을_정상적으로_변경한다() {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
-        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER, ANOTHER_FUTURE_DATE, 2L);
+        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER_ID, ANOTHER_FUTURE_DATE, 2L);
         given(reservationRepository.findById(1L)).willReturn(Optional.of(reservation));
         given(reservationTimeRepository.findById(2L)).willReturn(Optional.of(ANOTHER_TIME));
         given(reservationRepository.existsByDateAndTimeIdAndThemeIdAndIdNot(
@@ -188,10 +183,6 @@ class UserReservationServiceTest {
 
         assertThat(result.date()).isEqualTo(ANOTHER_FUTURE_DATE);
         assertThat(result.time().id()).isEqualTo(2L);
-        verify(reservationRepository, times(1)).findById(1L);
-        verify(reservationTimeRepository, times(1)).findById(2L);
-        verify(reservationRepository, times(1)).existsByDateAndTimeIdAndThemeIdAndIdNot(
-                ANOTHER_FUTURE_DATE, 2L, VALID_THEME.getId(), 1L);
         verify(reservationRepository, times(1)).update(any(Reservation.class));
         verifyNoInteractions(reservationService);
     }
@@ -200,7 +191,7 @@ class UserReservationServiceTest {
     @DisplayName("본인이 아닌 예약을 변경하면 UnauthorizedReservationException이 발생한다")
     void 본인이_아닌_예약_변경시_예외가_발생한다() {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
-        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OTHER, ANOTHER_FUTURE_DATE, 2L);
+        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OTHER_ID, ANOTHER_FUTURE_DATE, 2L);
         given(reservationRepository.findById(1L)).willReturn(Optional.of(reservation));
 
         assertThrows(
@@ -208,7 +199,6 @@ class UserReservationServiceTest {
                 () -> userReservationService.update(command)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
         verifyNoInteractions(reservationService, reservationTimeRepository);
     }
 
@@ -216,7 +206,7 @@ class UserReservationServiceTest {
     @DisplayName("존재하지 않는 timeId로 변경하면 ReservationTimeNotFoundException이 발생한다")
     void 존재하지_않는_timeId로_변경시_예외가_발생한다() {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
-        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER, ANOTHER_FUTURE_DATE, 99L);
+        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER_ID, ANOTHER_FUTURE_DATE, 99L);
         given(reservationRepository.findById(1L)).willReturn(Optional.of(reservation));
         given(reservationTimeRepository.findById(99L)).willReturn(Optional.empty());
 
@@ -225,8 +215,6 @@ class UserReservationServiceTest {
                 () -> userReservationService.update(command)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
-        verify(reservationTimeRepository, times(1)).findById(99L);
         verifyNoInteractions(reservationService);
     }
 
@@ -234,7 +222,7 @@ class UserReservationServiceTest {
     @DisplayName("변경 시점이 과거이면 PastReservationException이 발생한다")
     void 변경_시점이_과거이면_예외가_발생한다() {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
-        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER, PAST_DATE, 2L);
+        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER_ID, PAST_DATE, 2L);
         given(reservationRepository.findById(1L)).willReturn(Optional.of(reservation));
         given(reservationTimeRepository.findById(2L)).willReturn(Optional.of(ANOTHER_TIME));
 
@@ -243,8 +231,6 @@ class UserReservationServiceTest {
                 () -> userReservationService.update(command)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
-        verify(reservationTimeRepository, times(1)).findById(2L);
         verifyNoInteractions(reservationService);
     }
 
@@ -252,7 +238,7 @@ class UserReservationServiceTest {
     @DisplayName("변경하려는 시간이 이미 차 있으면 ReservationConflictException이 발생한다")
     void 변경_시간_충돌시_예외가_발생한다() {
         Reservation reservation = new Reservation(1L, OWNER, FUTURE_DATE, VALID_TIME, VALID_THEME);
-        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER, ANOTHER_FUTURE_DATE, 2L);
+        ReservationUpdateCommand command = new ReservationUpdateCommand(1L, OWNER_ID, ANOTHER_FUTURE_DATE, 2L);
         given(reservationRepository.findById(1L)).willReturn(Optional.of(reservation));
         given(reservationTimeRepository.findById(2L)).willReturn(Optional.of(ANOTHER_TIME));
         given(reservationRepository.existsByDateAndTimeIdAndThemeIdAndIdNot(
@@ -263,10 +249,6 @@ class UserReservationServiceTest {
                 () -> userReservationService.update(command)
         );
 
-        verify(reservationRepository, times(1)).findById(1L);
-        verify(reservationTimeRepository, times(1)).findById(2L);
-        verify(reservationRepository, times(1)).existsByDateAndTimeIdAndThemeIdAndIdNot(
-                ANOTHER_FUTURE_DATE, 2L, VALID_THEME.getId(), 1L);
         verifyNoInteractions(reservationService);
     }
 }

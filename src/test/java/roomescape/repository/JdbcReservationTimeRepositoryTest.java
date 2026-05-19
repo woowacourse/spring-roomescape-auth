@@ -88,8 +88,9 @@ class JdbcReservationTimeRepositoryTest {
         long bookedTimeId = insertTime(LocalTime.of(10, 0));
         long freeTimeId = insertTime(LocalTime.of(11, 0));
         long themeId = insertTheme("무인도 탈출");
+        long memberId = insertMember("브라운", "brown@roomescape.com");
         LocalDate date = LocalDate.of(2099, 12, 31);
-        insertReservation("브라운", date, bookedTimeId, themeId);
+        insertReservation(memberId, date, bookedTimeId, themeId);
 
         List<ReservationTime> available = reservationTimeRepository.findAvailable(date, themeId);
 
@@ -110,10 +111,18 @@ class JdbcReservationTimeRepositoryTest {
         return jdbcTemplate.queryForObject("SELECT MAX(id) FROM theme", Long.class);
     }
 
-    private void insertReservation(String name, LocalDate date, long timeId, long themeId) {
+    private long insertMember(String name, String email) {
         jdbcTemplate.update(
-                "INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                name, date.toString(), timeId, themeId
+                "INSERT INTO member (name, email, password) VALUES (?, ?, ?)",
+                name, email, "password"
+        );
+        return jdbcTemplate.queryForObject("SELECT MAX(id) FROM member", Long.class);
+    }
+
+    private void insertReservation(long memberId, LocalDate date, long timeId, long themeId) {
+        jdbcTemplate.update(
+                "INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                memberId, date.toString(), timeId, themeId
         );
     }
 }

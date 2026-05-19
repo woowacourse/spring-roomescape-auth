@@ -22,7 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import roomescape.auth.CookieTokenExtractor;
 import roomescape.auth.JwtTokenProvider;
-import roomescape.controller.dto.ReservationRequest;
+import roomescape.controller.dto.AdminReservationRequest;
 import roomescape.service.AdminReservationService;
 import roomescape.service.dto.ReservationResult;
 import roomescape.service.dto.ReservationTimeResult;
@@ -56,7 +56,7 @@ class AdminReservationControllerTest {
     @DisplayName("POST /admin/reservations - 유효한 요청이면 예약을 생성한다")
     void create() throws Exception {
         given(reservationService.create(any())).willReturn(sampleResult());
-        ReservationRequest request = new ReservationRequest("브라운", LocalDate.of(2099, 12, 31), 1L, 1L);
+        AdminReservationRequest request = new AdminReservationRequest(1L, LocalDate.of(2099, 12, 31), 1L, 1L);
 
         mockMvc.perform(post("/admin/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -66,9 +66,9 @@ class AdminReservationControllerTest {
     }
 
     @Test
-    @DisplayName("POST /admin/reservations - 이름이 비어있으면 400을 반환한다")
+    @DisplayName("POST /admin/reservations - 회원 ID가 없으면 400을 반환한다")
     void create_invalid() throws Exception {
-        ReservationRequest request = new ReservationRequest("", LocalDate.of(2099, 12, 31), 1L, 1L);
+        AdminReservationRequest request = new AdminReservationRequest(null, LocalDate.of(2099, 12, 31), 1L, 1L);
 
         mockMvc.perform(post("/admin/reservations")
                         .contentType(MediaType.APPLICATION_JSON)

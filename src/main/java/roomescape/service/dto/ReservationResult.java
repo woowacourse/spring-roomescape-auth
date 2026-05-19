@@ -13,7 +13,7 @@ public record ReservationResult(
     public static ReservationResult from(Reservation reservation) {
         return new ReservationResult(
                 reservation.getId(),
-                reservation.getName(),
+                reservation.getMember().getName(),
                 reservation.getDate(),
                 ReservationTimeResult.from(reservation.getTime()),
                 ThemeResult.from(reservation.getTheme())
