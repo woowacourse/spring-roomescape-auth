@@ -5,8 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import roomescape.theme.domain.Theme;
 import roomescape.theme.dto.PopularThemeResponse;
-import roomescape.theme.dto.ThemeResponse;
 import roomescape.theme.dto.ThemeAvailableTimeResponse;
+import roomescape.theme.dto.ThemeResponse;
 import roomescape.theme.service.AvailableTime;
 import roomescape.theme.service.ThemeService;
 

@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 import roomescape.reservation.domain.Reservation;
 import roomescape.theme.domain.Theme;
 import roomescape.time.domain.ReservationTime;
@@ -28,6 +30,7 @@ class ReservationRepositoryTest {
 
     private ReservationTime time;
     private Theme theme;
+    private Member member;
 
     @BeforeEach
     void setUp() {
@@ -38,6 +41,8 @@ class ReservationRepositoryTest {
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
         jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
                 "공포방", "무서운방입니다.", "image-url");
+        jdbcTemplate.update("INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
+                "test@test.com", "1234", "어셔", "NORMAL");
         this.time = jdbcTemplate.queryForObject("SELECT * FROM reservation_time",
                 (rs, rowNum) -> new ReservationTime(
                         rs.getLong("id"),
@@ -47,13 +52,19 @@ class ReservationRepositoryTest {
                         rs.getLong("id"),
                         rs.getString("name"),
                         rs.getString("description"),
-                        rs.getString("thumbnail"))
-        );
+                        rs.getString("thumbnail")));
+        this.member = jdbcTemplate.queryForObject("SELECT * FROM member",
+                (rs, rowNum) -> new Member(
+                        rs.getLong("id"),
+                        rs.getString("name"),
+                        rs.getString("email"),
+                        rs.getString("password"),
+                        Role.valueOf(rs.getString("role"))));
     }
 
     @Test
     void 예약을_저장한다() {
-        Reservation saved = reservationRepository.save(new Reservation(null, "브라운", LocalDate.of(2026, 5, 10), time, theme));
+        Reservation saved = reservationRepository.save(new Reservation(null, member, LocalDate.of(2026, 5, 10), time, theme));
 
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM reservation WHERE id = ?", Integer.class, saved.getId());
@@ -63,13 +74,13 @@ class ReservationRepositoryTest {
     @Test
     void 예약_전체_조회시_예약_시간_테마를_함께_반환한다() {
         reservationRepository.save(new Reservation(
-                null, "브라운", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
 
-        List<Reservation> result = reservationRepository.findAllWithTime();
+        List<Reservation> result = reservationRepository.findAll();
 
         assertThat(result).hasSize(1);
         Reservation reservation = result.get(0);
-        assertThat(reservation.getName()).isEqualTo("브라운");
+        assertThat(reservation.getMember().getId()).isEqualTo(member.getId());
         assertThat(reservation.getDate()).isEqualTo(LocalDate.of(2026, 5, 10));
         assertThat(reservation.getTime().getId()).isEqualTo(time.getId());
         assertThat(reservation.getTime().getStartAt()).isEqualTo(LocalTime.of(10, 0));
@@ -82,7 +93,7 @@ class ReservationRepositoryTest {
     @Test
     void 예약을_삭제하면_삭제된_행_수가_반환되고_DB에서_삭제된다() {
         Reservation savedReservation = reservationRepository.save(new Reservation(
-                null, "브라운", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
 
         int deletedRows = reservationRepository.deleteById(savedReservation.getId());
 
@@ -96,7 +107,7 @@ class ReservationRepositoryTest {
     void 동일한테마_동일한시간대에_예약이_존재한다면_true를_반환한다() {
         // given
         reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
 
         // when
         boolean result = reservationRepository.existsByDateAndTimeIdAndThemeId(LocalDate.of(2026, 5, 10), time.getId(), theme.getId());
@@ -117,7 +128,7 @@ class ReservationRepositoryTest {
     void 해당_시간에_예약이_존재하면_true를_반환한다() {
         // given
         reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
 
         // when
         boolean result = reservationRepository.existsByTimeId(time.getId());
@@ -139,7 +150,7 @@ class ReservationRepositoryTest {
     void 해당_테마에_예약이_존재하면_true를_반환한다() {
         // given
         reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
 
         // when
         boolean result = reservationRepository.existsByThemeId(theme.getId());
@@ -161,48 +172,34 @@ class ReservationRepositoryTest {
     void 사용자_이름으로_등록된_예약이_존재한다면_이름과_동일한_예약들을_반환한다() {
         // given
         reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
         reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 11), time, theme));
+                null, member, LocalDate.of(2026, 5, 11), time, theme));
 
         // when
-        List<Reservation> result = reservationRepository.findByName("어셔");
+        List<Reservation> result = reservationRepository.findByMemberId(member.getId());
 
         // then
         assertThat(result).hasSize(2);
-        assertThat(result).allMatch(r -> r.getName().equals("어셔"));
+        assertThat(result).allMatch(r
+                -> r.getMember().getId().equals(member.getId()));
+
     }
 
     @Test
     void 동일한_사용자_이름으로_등록된_예약이_존재하지_않는다면_빈값을_반환한다() {
         // given
-        List<Reservation> result = reservationRepository.findByName("어셔");
+        List<Reservation> result = reservationRepository.findByMemberId(member.getId());
 
         // then
         assertThat(result).isEmpty();
     }
 
     @Test
-    void 다른_이름의_사용자_예약은_조회되지_않는다() {
-        // given
-        Reservation reservation1 = reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 10), time, theme));
-        Reservation reservation2 = reservationRepository.save(new Reservation(
-                null, "레서", LocalDate.of(2026, 5, 11), time, theme));
-
-        // when
-        List<Reservation> result = reservationRepository.findByName("어셔");
-
-        // then
-        assertThat(result).hasSize(1);
-        assertThat(result).allMatch(r -> r.getName().equals("어셔"));
-    }
-
-    @Test
     void 예약_id로_데이터존재여부_조회시_등록된_예약이_존재한다면_true를_반환한다() {
         // given
         Reservation reservation = reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 10), time, theme));
+                null, member, LocalDate.of(2026, 5, 10), time, theme));
 
         // when
         boolean result = reservationRepository.existsById(reservation.getId());
@@ -224,7 +221,7 @@ class ReservationRepositoryTest {
     void 예약id에_해당하는_예약의_date와_time_id를_변경한다() {
         // given
         Reservation saved = reservationRepository.save(new Reservation(
-                null, "어셔", LocalDate.of(2026, 5, 20), time, theme));
+                null, member, LocalDate.of(2026, 5, 20), time, theme));
 
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "15:00");
 

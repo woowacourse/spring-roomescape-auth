@@ -9,6 +9,7 @@ import roomescape.auth.dto.LoginRequest;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
 import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 import roomescape.member.repository.MemberRepository;
 
 import java.util.Optional;
@@ -30,7 +31,7 @@ class AuthServiceTest {
     @Test
     void 이메일과_비밀번호가_일치하면_회원_정보를_반환한다() {
         // given
-        Member member = new Member(1L, "어셔", "dleck28@gmail.com", "1234");
+        Member member = new Member(1L, "어셔", "dleck28@gmail.com", "1234", Role.NORMAL);
         when(memberRepository.findByEmail(any())).thenReturn(Optional.of(member));
 
         // when
@@ -56,7 +57,7 @@ class AuthServiceTest {
     @Test
     void 비밀번호가_일치하지_않으면_LOGIN_FAILED를_반환한다() {
         // given
-        Member member = new Member(1L, "어셔", "dleck28@gmail.com", "1234");
+        Member member = new Member(1L, "어셔", "dleck28@gmail.com", "1234", Role.NORMAL);
         when(memberRepository.findByEmail(any())).thenReturn(Optional.of(member));
 
         // when & then

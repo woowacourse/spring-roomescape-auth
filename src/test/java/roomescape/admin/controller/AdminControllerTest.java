@@ -1,13 +1,15 @@
 package roomescape.admin.controller;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import roomescape.global.exception.ErrorCode;
+import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.service.ReservationService;
 import roomescape.theme.domain.Theme;
@@ -40,8 +42,14 @@ class AdminControllerTest {
     @MockitoBean
     private ReservationService reservationService;
 
-    @InjectMocks
-    private AdminController adminController;
+    private static final String sessionKey = "sessionKey";
+    private final Member loginMember = new Member(1L, "관리자", "admin@test.com", "1234", Role.ADMIN);
+
+    private MockHttpSession authenticatedSession() {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(sessionKey, loginMember);
+        return session;
+    }
 
     @Test
     void 시간_생성_요청을_받으면_DTO의_시작_시간을_Service에_전달하고_결과를_반환한다() throws Exception {
@@ -50,6 +58,7 @@ class AdminControllerTest {
         when(reservationTimeService.createTime(any())).thenReturn(created);
 
         mockMvc.perform(post("/admin/times")
+                        .session(authenticatedSession())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -63,7 +72,7 @@ class AdminControllerTest {
 
     @Test
     void 시간_삭제_요청을_받으면_PathVariable_id를_Service에_전달한다() throws Exception {
-        mockMvc.perform(delete("/admin/times/1"))
+        mockMvc.perform(delete("/admin/times/1").session(authenticatedSession()))
                 .andExpect(status().isNoContent());
     }
 
@@ -73,6 +82,7 @@ class AdminControllerTest {
 
         when(themeService.createTheme(any(), any(), any())).thenReturn(created);
         mockMvc.perform(post("/admin/themes")
+                        .session(authenticatedSession())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                   {
@@ -86,18 +96,18 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.name").value("공포방"))
                 .andExpect(jsonPath("$.description").value("무서운방입니다."))
                 .andExpect(jsonPath("$.thumbnail").value("image-url"));
-
     }
 
     @Test
     void 테마_삭제_요청을_받으면_PathVariable_id를_Service에_전달한다() throws Exception {
-        mockMvc.perform(delete("/admin/themes/1"))
+        mockMvc.perform(delete("/admin/themes/1").session(authenticatedSession()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void 테마요청DTO_테마명이_빈_문자열이면_400과_INVALID_INPUT_에러를_반환한다() throws Exception {
         mockMvc.perform(post("/admin/themes")
+                        .session(authenticatedSession())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -115,6 +125,7 @@ class AdminControllerTest {
     @Test
     void 테마생성요청DTO_모든_필드가_동시에_잘못되면_모든_필드_에러가_담긴다() throws Exception {
         mockMvc.perform(post("/admin/themes")
+                        .session(authenticatedSession())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -131,6 +142,7 @@ class AdminControllerTest {
     @Test
     void 예약시간생성요청DTO_시간이_빈값이면_INVALID_INPUT_에러를_반환한다() throws Exception {
         mockMvc.perform(post("/admin/times")
+                        .session(authenticatedSession())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -146,26 +158,28 @@ class AdminControllerTest {
     @Test
     void 예약_목록_조회_요청을_Service에_전달하고_결과를_반환한다() throws Exception {
         List<Reservation> reservations = List.of(
-                new Reservation(1L, "레서",
+                new Reservation(1L,
+                        new Member(1L, "레서", "test@test.com", "1234", Role.NORMAL),
                         LocalDate.of(2026, 5, 6),
                         new ReservationTime(1L, LocalTime.of(18, 0)),
                         new Theme(1L, "공포방", "무서운방입니다.", "image-url")),
-                new Reservation(2L, "어셔",
+                new Reservation(2L,
+                        new Member(2L, "어셔", "test2@test.com", "1234", Role.NORMAL),
                         LocalDate.of(2026, 5, 7),
                         new ReservationTime(2L, LocalTime.of(20, 0)),
                         new Theme(2L, "추리방", "추리하는방입니다.", "image-url2"))
         );
         when(reservationService.getReservations()).thenReturn(reservations);
 
-        mockMvc.perform(get("/admin/reservations"))
+        mockMvc.perform(get("/admin/reservations").session(authenticatedSession()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].name").value("레서"))
+                .andExpect(jsonPath("$[0].member.name").value("레서"))
                 .andExpect(jsonPath("$[0].date").value("2026-05-06"))
                 .andExpect(jsonPath("$[0].time.startAt").value("18:00"))
                 .andExpect(jsonPath("$[0].theme.name").value("공포방"))
                 .andExpect(jsonPath("$[1].id").value(2))
-                .andExpect(jsonPath("$[1].name").value("어셔"));
+                .andExpect(jsonPath("$[1].member.name").value("어셔"));
     }
 }

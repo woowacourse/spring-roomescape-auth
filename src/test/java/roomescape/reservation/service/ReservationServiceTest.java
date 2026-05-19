@@ -7,6 +7,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
+import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.repository.ReservationRepository;
 import roomescape.theme.domain.Theme;
@@ -43,17 +45,17 @@ class ReservationServiceTest {
         List<Reservation> reservations = List.of(
                 new Reservation(
                         1L,
-                        "브라운",
+                        new Member(1L, "어셔", "email", "password", Role.NORMAL),
                         LocalDate.now().plusDays(1),
                         new ReservationTime(1L, LocalTime.of(10, 0)),
                         new Theme(1L, "공포방", "무서운방입니다.", "image-url")
                 )
         );
-        when(reservationRepository.findAllWithTime()).thenReturn(reservations);
+        when(reservationRepository.findAll()).thenReturn(reservations);
 
         List<Reservation> result = reservationService.getReservations();
 
-        verify(reservationRepository).findAllWithTime();
+        verify(reservationRepository).findAll();
         assertThat(result).isSameAs(reservations);
     }
 
@@ -61,19 +63,22 @@ class ReservationServiceTest {
     void 예약을_생성하면_시간과_테마를_조회하고_예약을_저장한_뒤_예약을_반환한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(2L, "공포방", "무서운방입니다.", "image-url");
-        Reservation reservation = new Reservation(1L, "어셔", LocalDate.now().plusDays(1), time, theme);
+        Member member = new Member(1L, "어셔", "email", "password", Role.NORMAL);
+        Reservation reservation = new Reservation(1L, member, LocalDate.now().plusDays(1), time, theme);
 
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(time));
         when(themeRepository.findById(any())).thenReturn(Optional.of(theme));
         when(reservationRepository.save(any(Reservation.class))).thenReturn(reservation);
 
-        Reservation result = reservationService.createReservation("어셔", LocalDate.now().plusDays(1), 1L, 2L);
+        Reservation result = reservationService.createReservation(
+                member,
+                LocalDate.now().plusDays(1), 1L, 2L);
 
         verify(reservationTimeRepository).findById(any());
         verify(themeRepository).findById(any());
         verify(reservationRepository).save(any(Reservation.class));
         assertThat(result.getId()).isEqualTo(1L);
-        assertThat(result.getName()).isEqualTo("어셔");
+        assertThat(result.getMember()).isEqualTo(member);
         assertThat(result.getDate()).isEqualTo(LocalDate.now().plusDays(1));
         assertThat(result.getTime()).isSameAs(time);
         assertThat(result.getTheme()).isSameAs(theme);
@@ -84,7 +89,7 @@ class ReservationServiceTest {
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reservationService.createReservation(
-                "브라운", LocalDate.of(2026, 5, 10), 999L, 2L))
+                new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.of(2026, 5, 10), 999L, 2L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_TIME_NOT_FOUND);
@@ -124,7 +129,7 @@ class ReservationServiceTest {
                 .thenReturn(true);
 
         assertThatThrownBy(() -> reservationService.createReservation(
-                "어셔", LocalDate.now().plusDays(1), 1L, 1L))
+                new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), 1L, 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_DUPLICATE);
@@ -140,7 +145,7 @@ class ReservationServiceTest {
         when(themeRepository.findById(any())).thenReturn(Optional.of(theme));
 
         assertThatThrownBy(() -> reservationService.createReservation(
-                "어셔", LocalDate.now().minusDays(1), 1L, 1L))
+                new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().minusDays(1), 1L, 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_PAST_DATETIME);
@@ -157,7 +162,7 @@ class ReservationServiceTest {
         when(themeRepository.findById(any())).thenReturn(Optional.of(theme));
 
         assertThatThrownBy(() -> reservationService.createReservation(
-                "어셔", LocalDate.now(), 1L, 1L))
+                new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now(), 1L, 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_PAST_DATETIME);
@@ -167,14 +172,14 @@ class ReservationServiceTest {
     void 미래_시간의_예약을_취소하면_성공한다() {
         // given
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1),
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
                 new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
         );
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
 
         // when
-        reservationService.cancelUserReservation(1L, "어셔");
+        reservationService.cancelMemberReservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL));
 
         // then
         verify(reservationRepository).deleteById(1L);
@@ -184,14 +189,14 @@ class ReservationServiceTest {
     void 과거_시간의_예약을_취소하면_RESERVATION_EXPIRED_예외를_던진다() {
         // given
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().minusDays(1),
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().minusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
                 new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
         );
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
 
         // when & then
-        assertThatThrownBy(() -> reservationService.cancelUserReservation(1L, "어셔"))
+        assertThatThrownBy(() -> reservationService.cancelMemberReservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_EXPIRED);
@@ -205,7 +210,7 @@ class ReservationServiceTest {
         when(reservationRepository.findById(any())).thenReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> reservationService.cancelUserReservation(1L, "어셔"))
+        assertThatThrownBy(() -> reservationService.cancelMemberReservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_NOT_FOUND);
@@ -217,14 +222,14 @@ class ReservationServiceTest {
     void 본인이_아닌_예약을_취소하면_RESERVATION_FORBIDDEN_예외를_던진다() {
         // given
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1),
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
                 new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
         );
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
 
         // when & then
-        assertThatThrownBy(() -> reservationService.cancelUserReservation(1L, "어셔2"))
+        assertThatThrownBy(() -> reservationService.cancelMemberReservation(1L, new Member(2L, "어셔", "email", "password", Role.NORMAL)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_FORBIDDEN);
@@ -236,14 +241,14 @@ class ReservationServiceTest {
     void 날짜와_시간이_지난_예약을_삭제하면_RESERVATION_EXPIRED를_던지고_예외를_발생한다() {
         // given
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().minusDays(1),
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().minusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
                 new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
         );
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
 
         // when & then
-        assertThatThrownBy(() -> reservationService.cancelUserReservation(1L, "어셔"))
+        assertThatThrownBy(() -> reservationService.cancelMemberReservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_EXPIRED);
@@ -258,16 +263,16 @@ class ReservationServiceTest {
         ReservationTime newTime = new ReservationTime(2L, LocalTime.of(13, 0));
         Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1), oldTime, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), oldTime, theme);
         Reservation updatedReservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(2), newTime, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(2), newTime, theme);
 
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(newTime));
         when(reservationRepository.existsByDateAndTimeIdAndThemeId(any(), any(), any())).thenReturn(false);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(updatedReservation));
         // when
-        Reservation result = reservationService.updateUserReservation(1L, "어셔", LocalDate.now().plusDays(2), 2L);
+        Reservation result = reservationService.updateMemberReservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(2), 2L);
 
         // then
         assertThat(result.getId()).isEqualTo(1L);
@@ -282,8 +287,8 @@ class ReservationServiceTest {
         when(reservationRepository.findById(any())).thenReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> reservationService.updateUserReservation(
-                1L, "어셔", LocalDate.now().plusDays(1), 1L))
+        assertThatThrownBy(() -> reservationService.updateMemberReservation(
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_NOT_FOUND);
@@ -295,11 +300,11 @@ class ReservationServiceTest {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1), time, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
 
         // when & then
-        assertThatThrownBy(() -> reservationService.updateUserReservation(1L, "어셔2", LocalDate.now().plusDays(1), 1L))
+        assertThatThrownBy(() -> reservationService.updateMemberReservation(1L, new Member(2L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_FORBIDDEN);
@@ -311,11 +316,11 @@ class ReservationServiceTest {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().minusDays(1), time, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().minusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
 
         // when & then
-        assertThatThrownBy(() -> reservationService.updateUserReservation(1L, "어셔", LocalDate.now().plusDays(1), 1L))
+        assertThatThrownBy(() -> reservationService.updateMemberReservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_EXPIRED);
@@ -327,13 +332,13 @@ class ReservationServiceTest {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1), time, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.empty());
 
         // when
-        assertThatThrownBy(() -> reservationService.updateUserReservation(
-                1L, "어셔", LocalDate.now(), 1L))
+        assertThatThrownBy(() -> reservationService.updateMemberReservation(
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now(), 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_TIME_NOT_FOUND);
@@ -345,13 +350,13 @@ class ReservationServiceTest {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1), time, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(time));
 
         // when
-        assertThatThrownBy(() -> reservationService.updateUserReservation(
-                1L, "어셔", LocalDate.now().minusDays(1), 1L))
+        assertThatThrownBy(() -> reservationService.updateMemberReservation(
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().minusDays(1), 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_PAST_DATETIME);
@@ -363,13 +368,13 @@ class ReservationServiceTest {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
         Reservation reservation = new Reservation(
-                1L, "어셔", LocalDate.now().plusDays(1), time, theme);
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(time));
         when(reservationRepository.existsByDateAndTimeIdAndThemeId(any(), any(), any())).thenReturn(true);
 
-        assertThatThrownBy(() -> reservationService.updateUserReservation(
-                1L, "어셔", LocalDate.now().plusDays(1), 1L))
+        assertThatThrownBy(() -> reservationService.updateMemberReservation(
+                1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now().plusDays(1), 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_DUPLICATE);

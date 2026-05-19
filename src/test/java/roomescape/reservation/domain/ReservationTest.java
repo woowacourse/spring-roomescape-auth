@@ -3,6 +3,8 @@ package roomescape.reservation.domain;
 import org.junit.jupiter.api.Test;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
+import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 import roomescape.theme.domain.Theme;
 import roomescape.time.domain.ReservationTime;
 
@@ -18,32 +20,22 @@ class ReservationTest {
     void 유효한_값으로_예약을_생성하면_필드가_저장된다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
+        Member member = new Member(1L, "어셔", "email", "password", Role.NORMAL);
+        Reservation reservation = new Reservation(1L, member, LocalDate.of(2026, 5, 1), time, theme);
 
-        Reservation reservation = new Reservation(1L, "브라운", LocalDate.of(2026, 5, 1), time, theme);
-
-        assertThat(reservation.getName()).isEqualTo("브라운");
+        assertThat(reservation.getMember()).isEqualTo(member);
         assertThat(reservation.getDate()).isEqualTo(LocalDate.of(2026, 5, 1));
         assertThat(reservation.getTime()).isEqualTo(time);
     }
 
     @Test
-    void 예약자_이름이_빈_문자열이면_예외가_발생한다() {
-        ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
-
-        assertThatThrownBy(() -> new Reservation(1L, "", LocalDate.of(2026, 5, 1), time, theme))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("예약자 이름은 비어있을 수 없습니다.");
-    }
-
-    @Test
-    void 예약자_이름이_null이면_예외가_발생한다() {
+    void 예약자가_null이면_예외가_발생한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
 
         assertThatThrownBy(() -> new Reservation(1L, null, LocalDate.of(2026, 5, 1), time, theme))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("예약자 이름은 비어있을 수 없습니다.");
+                .hasMessage("예약자는 비어있을 수 없습니다.");
     }
 
     @Test
@@ -51,7 +43,7 @@ class ReservationTest {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
 
-        assertThatThrownBy(() -> new Reservation(1L, "브라운", null, time, theme))
+        assertThatThrownBy(() -> new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), null, time, theme))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("예약 날짜는 비어있을 수 없습니다.");
     }
@@ -60,7 +52,7 @@ class ReservationTest {
     void 예약_시간이_null이면_예외가_발생한다() {
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
 
-        assertThatThrownBy(() -> new Reservation(1L, "브라운", LocalDate.of(2026, 5, 1), null, theme))
+        assertThatThrownBy(() -> new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.of(2026, 5, 1), null, theme))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("예약 시간은 비어있을 수 없습니다.");
     }
@@ -69,32 +61,32 @@ class ReservationTest {
     void 예약_테마가_null이면_예외가_발생한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
 
-        assertThatThrownBy(() -> new Reservation(1L, "브라운", LocalDate.of(2026, 5, 1), time, null))
+        assertThatThrownBy(() -> new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.of(2026, 5, 1), time, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("예약 테마는 비어있을 수 없습니다.");
     }
 
     @Test
-    void 예약자_이름과_같은_이름이면_정상통과한다() {
+    void 예약자_ID가_같으면_정상통과한다() {
         // given
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
-        Reservation reservation = new Reservation(1L, "어셔", LocalDate.now(), time, theme);
+        Reservation reservation = new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now(), time, theme);
 
         // when & then
-        assertThatCode(() -> reservation.validateOwnedBy("어셔"))
+        assertThatCode(() -> reservation.validateOwnedBy(new Member(1L, "어셔", "email", "password", Role.NORMAL)))
                 .doesNotThrowAnyException();
     }
 
     @Test
-    void 예약자_이름과_다른_이름이면_예외를_발생한다() {
+    void 예약자_ID가_다르면_RESERVATION_FORBIDDEN_예외를_발생한다() {
         // given
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
-        Reservation reservation = new Reservation(1L, "어셔", LocalDate.now(), time, theme);
+        Reservation reservation = new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now(), time, theme);
 
         // when & then
-        assertThatThrownBy(() -> reservation.validateOwnedBy("레서"))
+        assertThatThrownBy(() -> reservation.validateOwnedBy(new Member(2L, "어셔", "email", "password", Role.NORMAL)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_FORBIDDEN);
@@ -105,7 +97,7 @@ class ReservationTest {
         // given
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
-        Reservation reservation = new Reservation(1L, "어셔", LocalDate.of(2020, 1, 1), time, theme);
+        Reservation reservation = new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.of(2020, 1, 1), time, theme);
 
         // when & then
         assertThatThrownBy(() -> reservation.validateNotExpired(LocalDateTime.now()))
@@ -120,7 +112,7 @@ class ReservationTest {
         // given
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
-        Reservation reservation = new Reservation(1L, "어셔", LocalDate.of(2099, 12, 31), time, theme);
+        Reservation reservation = new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.of(2099, 12, 31), time, theme);
 
         // when & then
         assertThatCode(() -> reservation.validateNotExpired(LocalDateTime.of(2026, 5, 13, 14, 0)))

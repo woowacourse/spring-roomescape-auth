@@ -31,7 +31,22 @@ class ReservationTimeE2ETest {
 
         jdbcTemplate.update("DELETE FROM reservation");
         jdbcTemplate.update("DELETE FROM reservation_time");
+        jdbcTemplate.update("DELETE FROM member");
         jdbcTemplate.update("ALTER TABLE reservation_time ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE member ALTER COLUMN id RESTART WITH 1");
+
+        jdbcTemplate.update(
+                "INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
+                "asher@test.com", "1234", "어셔", "NORMAL");
+    }
+
+    private String loginAndGetCookie(String email, String password) {
+        Map<String, Object> body = Map.of("email", email, "password", password);
+        return RestAssured.given()
+                .contentType(ContentType.JSON)
+                .body(body)
+                .when().post("/login")
+                .then().extract().cookie("JSESSIONID");
     }
 
     @Test
@@ -52,10 +67,12 @@ class ReservationTimeE2ETest {
     @Test
     @DisplayName("POST /admin/times - 시간을 생성하면 200과 생성된 시간을 반환한다")
     void createTime() {
+        String sessionId = loginAndGetCookie("asher@test.com", "1234");
         Map<String, String> body = new HashMap<>();
         body.put("startAt", "10:00");
 
         RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/times")
@@ -66,11 +83,28 @@ class ReservationTimeE2ETest {
     }
 
     @Test
+    @DisplayName("POST /admin/times - 로그인하지 않으면 401을 반환한다")
+    void createTime_unauthorized() {
+        Map<String, String> body = new HashMap<>();
+        body.put("startAt", "10:00");
+
+        RestAssured.given().log().all()
+                .contentType(ContentType.JSON)
+                .body(body)
+                .when().post("/admin/times")
+                .then().log().all()
+                .statusCode(401)
+                .body("errorCode", is("UNAUTHORIZED"));
+    }
+
+    @Test
     @DisplayName("DELETE /admin/times/{id} - 시간을 삭제하면 목록에서 제거된다")
     void deleteTime() {
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
+        String sessionId = loginAndGetCookie("asher@test.com", "1234");
 
         RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .when().delete("/admin/times/1")
                 .then().log().all()
                 .statusCode(204);

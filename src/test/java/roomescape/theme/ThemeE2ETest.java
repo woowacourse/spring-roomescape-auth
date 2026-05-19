@@ -34,9 +34,24 @@ class ThemeE2ETest {
         jdbcTemplate.update("DELETE FROM reservation");
         jdbcTemplate.update("DELETE FROM reservation_time");
         jdbcTemplate.update("DELETE FROM theme");
+        jdbcTemplate.update("DELETE FROM member");
         jdbcTemplate.update("ALTER TABLE reservation ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE reservation_time ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE theme ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE member ALTER COLUMN id RESTART WITH 1");
+
+        jdbcTemplate.update(
+                "INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
+                "asher@test.com", "1234", "어셔", "NORMAL");
+    }
+
+    private String loginAndGetCookie(String email, String password) {
+        Map<String, Object> body = Map.of("email", email, "password", password);
+        return RestAssured.given()
+                .contentType(ContentType.JSON)
+                .body(body)
+                .when().post("/login")
+                .then().extract().cookie("JSESSIONID");
     }
 
     @Test
@@ -58,12 +73,14 @@ class ThemeE2ETest {
     @Test
     @DisplayName("POST /admin/themes - 테마를 생성하면 200과 생성된 테마를 반환한다")
     void createTheme() {
+        String sessionId = loginAndGetCookie("asher@test.com", "1234");
         Map<String, String> body = new HashMap<>();
         body.put("name", "공포");
         body.put("description", "무서움");
         body.put("thumbnail", "thumb.png");
 
         RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/themes")
@@ -76,12 +93,31 @@ class ThemeE2ETest {
     }
 
     @Test
+    @DisplayName("POST /admin/themes - 로그인하지 않으면 401을 반환한다")
+    void createTheme_unauthorized() {
+        Map<String, String> body = new HashMap<>();
+        body.put("name", "공포");
+        body.put("description", "무서움");
+        body.put("thumbnail", "thumb.png");
+
+        RestAssured.given().log().all()
+                .contentType(ContentType.JSON)
+                .body(body)
+                .when().post("/admin/themes")
+                .then().log().all()
+                .statusCode(401)
+                .body("errorCode", is("UNAUTHORIZED"));
+    }
+
+    @Test
     @DisplayName("DELETE /admin/themes/{id} - 테마를 삭제하면 204를 반환한다")
     void deleteTheme() {
         jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
                 "공포", "무서움", "thumb.png");
+        String sessionId = loginAndGetCookie("asher@test.com", "1234");
 
         RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .when().delete("/admin/themes/1")
                 .then().log().all()
                 .statusCode(204);
@@ -101,8 +137,8 @@ class ThemeE2ETest {
                 "공포", "무서움", "thumb.png");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "11:00");
-        jdbcTemplate.update("INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                "브라운", dayAfter.toString(), 1L, 1L);
+        jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                1L, dayAfter.toString(), 1L, 1L);
 
         RestAssured.given().log().all()
                 .when().get("/themes/1/available-times?date=" + dayAfter)
@@ -124,12 +160,12 @@ class ThemeE2ETest {
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "12:00");
 
         String recentDate = LocalDate.now().minusDays(3).toString();
-        jdbcTemplate.update("INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                "A", recentDate, 1L, 1L);
-        jdbcTemplate.update("INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                "B", recentDate, 1L, 2L);
-        jdbcTemplate.update("INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                "C", recentDate, 2L, 2L);
+        jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                1L, recentDate, 1L, 1L);
+        jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                1L, recentDate, 1L, 2L);
+        jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                1L, recentDate, 2L, 2L);
 
         RestAssured.given().log().all()
                 .when().get("/themes/popular?days=7&limit=10")

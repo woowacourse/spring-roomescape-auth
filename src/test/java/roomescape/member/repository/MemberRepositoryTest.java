@@ -7,6 +7,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 
 import java.util.Optional;
 
@@ -27,8 +28,8 @@ class MemberRepositoryTest {
         jdbcTemplate.update("DELETE FROM member");
         jdbcTemplate.update("ALTER TABLE reservation ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update(
-                "INSERT INTO member (email, password, name) VALUES (?, ?, ?)",
-                "dleck28@test.com", "1234", "어셔");
+                "INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
+                "dleck28@test.com", "1234", "어셔", "NORMAL");
     }
 
     @Test
@@ -37,6 +38,7 @@ class MemberRepositoryTest {
 
         assertThat(result).isPresent();
         assertThat(result.get().getName()).isEqualTo("어셔");
+        assertThat(result.get().getRole()).isEqualTo(Role.NORMAL);
     }
 
     @Test
@@ -60,7 +62,7 @@ class MemberRepositoryTest {
     @Test
     void 멤버_도메인으로_회원_정보를_저장한다() {
         // given
-        Member member = new Member(null, "어셔", "dleck288@gmail.com", "1234");
+        Member member = new Member(null, "어셔", "dleck288@gmail.com", "1234", Role.NORMAL);
 
         // when
         Optional<Member> savedMember = memberRepository.save(member);
@@ -70,5 +72,6 @@ class MemberRepositoryTest {
         assertThat(savedMember.get().getEmail()).isEqualTo("dleck288@gmail.com");
         assertThat(savedMember.get().getPassword()).isEqualTo("1234");
         assertThat(savedMember.get().getName()).isEqualTo("어셔");
+        assertThat(savedMember.get().getRole()).isEqualTo(Role.NORMAL);
     }
 }
