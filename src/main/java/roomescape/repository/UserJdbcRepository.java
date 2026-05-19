@@ -39,6 +39,16 @@ public class UserJdbcRepository implements UserRepository {
     }
 
     @Override
+    public Optional<User> findById(Long id) {
+        String sql = "SELECT id, username, password, name, role FROM users WHERE id = ?";
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject(sql, userRowMapper, id));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
     public Long save(User user) {
         String sql = "INSERT INTO users (username, password, name, role) VALUES (?, ?, ?, ?)";
 

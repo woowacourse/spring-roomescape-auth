@@ -7,23 +7,23 @@ import roomescape.exception.InvalidDomainException;
 public class Reservation {
 
     private final Long id;
-    private final String name;
+    private final User user;
     private final Theme theme;
     private final LocalDate date;
     private final ReservationTime time;
 
-    public Reservation(Long id, String name, Theme theme, LocalDate date, ReservationTime time) {
-        validate(name, theme, date, time);
+    public Reservation(Long id, User user, Theme theme, LocalDate date, ReservationTime time) {
+        validate(user, theme, date, time);
         this.id = id;
-        this.name = name;
+        this.user = user;
         this.theme = theme;
         this.date = date;
         this.time = time;
     }
 
-    private void validate(String name, Theme theme, LocalDate date, ReservationTime time) {
-        if (name == null || name.isBlank()) {
-            throw new InvalidDomainException("예약자 이름은 비어있을 수 없습니다.");
+    private void validate(User user, Theme theme, LocalDate date, ReservationTime time) {
+        if (user == null) {
+            throw new InvalidDomainException("예약자는 필수입니다.");
         }
         if (theme == null) {
             throw new InvalidDomainException("테마는 필수입니다.");
@@ -48,15 +48,15 @@ public class Reservation {
     }
 
     public Reservation withId(Long id) {
-        return new Reservation(id, name, theme, date, time);
+        return new Reservation(id, user, theme, date, time);
     }
 
     public Long getId() {
         return id;
     }
 
-    public String getName() {
-        return name;
+    public User getUser() {
+        return user;
     }
 
     public Theme getTheme() {

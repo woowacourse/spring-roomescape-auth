@@ -3,7 +3,7 @@ package roomescape.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
@@ -69,8 +69,8 @@ public class ReservationController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> cancelReservation(
             @PathVariable Long id,
-            @NotBlank @RequestParam String name) {
-        reservationService.cancelOwnReservation(id, name);
+            @NotNull @RequestParam Long userId) {
+        reservationService.cancelOwnReservation(id, userId);
         return ResponseEntity.ok().build();
     }
 }
