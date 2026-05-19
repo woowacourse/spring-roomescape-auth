@@ -1,10 +1,15 @@
 package roomescape.repository;
 
 import java.sql.PreparedStatement;
+import java.util.Optional;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import roomescape.domain.Password;
+import roomescape.domain.Role;
 import roomescape.domain.User;
 
 @Repository
@@ -12,14 +17,26 @@ public class UserJdbcRepository implements UserRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
+    private final RowMapper<User> userRowMapper = (rs, rowNum) -> new User(
+            rs.getLong("id"),
+            rs.getString("username"),
+            Password.ofHashed(rs.getString("password")),
+            rs.getString("name"),
+            Role.valueOf(rs.getString("role"))
+    );
+
     public UserJdbcRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
-    public boolean existsByUsername(String username) {
-        String sql = "SELECT EXISTS(SELECT 1 from users where username = ?)";
-        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(sql, Boolean.class, username));
+    public Optional<User> findByUsername(String username) {
+        String sql = "SELECT id, username, password, name, role FROM users WHERE username = ?";
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject(sql, userRowMapper, username));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -37,5 +54,11 @@ public class UserJdbcRepository implements UserRepository {
         }, keyHolder);
 
         return keyHolder.getKey().longValue();
+    }
+
+    @Override
+    public boolean existsByUsername(String username) {
+        String sql = "SELECT EXISTS(SELECT 1 from users where username = ?)";
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(sql, Boolean.class, username));
     }
 }

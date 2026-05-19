@@ -1,8 +1,11 @@
 package roomescape.repository;
 
+import java.util.Optional;
 import roomescape.domain.User;
 
 public interface UserRepository {
+
+    Optional<User> findByUsername(String username);
 
     Long save(User user);
 

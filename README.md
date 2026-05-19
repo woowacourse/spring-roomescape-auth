@@ -11,8 +11,8 @@
           "message": "이미 존재하는 username입니다. 다른 username을 선택해주세요."
       }
       ```
-- [ ] username과 password를 입력받아 로그인할 수 있다.
-    - [ ] 로그인에 실패하면 401 에러 응답을 반환한다.
+- [x] username과 password를 입력받아 로그인할 수 있다.
+    - [x] 로그인에 실패하면 401 에러 응답을 반환한다.
       ```
       401 Unauthorized
       {

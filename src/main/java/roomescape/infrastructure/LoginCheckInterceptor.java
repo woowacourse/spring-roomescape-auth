@@ -1,4 +1,4 @@
-package roomescape.interceptor;
+package roomescape.infrastructure;
 
 public class LoginCheckInterceptor {
 }

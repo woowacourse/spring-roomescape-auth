@@ -23,6 +23,10 @@ public class Password {
         return new Password(encrypt(plainPassword));
     }
 
+    public static Password ofHashed(String hashedValue) {
+        return new Password(hashedValue);
+    }
+
     public boolean matches(String plainPassword) {
         if (plainPassword == null || plainPassword.isBlank()) {
             return false;
