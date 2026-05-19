@@ -25,11 +25,11 @@ public class UserService {
         validatePossibleUsername(username);
 
         Password hashedPassword = Password.ofEncrypted(plainPassword);
-        User user = new User(null, username, hashedPassword, name, Role.MEMBER);
+        User user = new User(username, hashedPassword, name, Role.MEMBER);
 
         Long createdUserId = userRepository.save(user);
 
-        return new User(createdUserId, username, hashedPassword, name, Role.MEMBER);
+        return user.withId(createdUserId);
     }
 
     private void validatePossibleUsername(String username) {

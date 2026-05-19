@@ -18,12 +18,11 @@ public class UserJdbcRepository implements UserRepository {
     private final JdbcTemplate jdbcTemplate;
 
     private final RowMapper<User> userRowMapper = (rs, rowNum) -> new User(
-            rs.getLong("id"),
             rs.getString("username"),
             Password.ofHashed(rs.getString("password")),
             rs.getString("name"),
             Role.valueOf(rs.getString("role"))
-    );
+    ).withId(rs.getLong("id"));
 
     public UserJdbcRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -49,7 +48,7 @@ public class UserJdbcRepository implements UserRepository {
             ps.setString(1, user.getUsername());
             ps.setString(2, user.getPassword().getValue());
             ps.setString(3, user.getName());
-            ps.setString(4, user.getRole().name());
+            ps.setString(4, user.getRoleName());
             return ps;
         }, keyHolder);
 
