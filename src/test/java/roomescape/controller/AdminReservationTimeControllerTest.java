@@ -16,15 +16,24 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import roomescape.domain.ReservationTime;
 import roomescape.dto.reservationtime.CreateReservationTimeRequest;
 import roomescape.exception.ReservationTimeInUseException;
+import roomescape.infrastructure.AdminAuthorizationInterceptor;
+import roomescape.infrastructure.LoginCheckInterceptor;
+import roomescape.infrastructure.LoginUserArgumentResolver;
+import roomescape.infrastructure.WebConfig;
 import roomescape.service.ReservationTimeService;
 
-@WebMvcTest(AdminReservationTimeController.class)
+@WebMvcTest(controllers = AdminReservationTimeController.class,
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
+                classes = {WebConfig.class, LoginCheckInterceptor.class,
+                        AdminAuthorizationInterceptor.class, LoginUserArgumentResolver.class}))
 class AdminReservationTimeControllerTest {
 
     @Autowired

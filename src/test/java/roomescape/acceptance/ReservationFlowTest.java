@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import roomescape.domain.Role;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -32,7 +33,7 @@ class ReservationFlowTest {
     void 예약_생성_후_해당_시간이_예약됨으로_변경된다() {
         insertTheme(1L, "테마명");
         insertReservationTime(1L, "10:00:00");
-        Long userId = insertUser("브라운");
+        insertUser("브라운");
 
         RestAssured.given().log().all()
                 .when().get("/themes/1/times?date=2026-05-08")
@@ -41,11 +42,11 @@ class ReservationFlowTest {
                 .body("times[0].isReserved", equalTo(false));
 
         Map<String, Object> params = Map.of(
-                "userId", userId,
                 "date", "2026-05-08",
                 "timeId", 1,
                 "themeId", 1);
         RestAssured.given().log().all()
+                .header("Authorization", AuthTestSupport.bearer("브라운@test.com", Role.MEMBER))
                 .contentType(ContentType.JSON)
                 .body(params)
                 .when().post("/reservations")

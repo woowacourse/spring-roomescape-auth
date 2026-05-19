@@ -36,6 +36,14 @@ public class FakeReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public List<Reservation> findAllByUserId(Long userId) {
+        return store.values().stream()
+                .filter(r -> r.getUser().getId().equals(userId))
+                .sorted(Comparator.comparing(Reservation::getId))
+                .toList();
+    }
+
+    @Override
     public Optional<Reservation> findById(Long id) {
         return Optional.ofNullable(store.get(id));
     }

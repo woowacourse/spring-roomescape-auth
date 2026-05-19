@@ -22,6 +22,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -37,9 +40,17 @@ import roomescape.dto.reservation.UpdateReservationRequest;
 import roomescape.exception.DuplicateReservationException;
 import roomescape.exception.PastDateTimeReservationException;
 import roomescape.exception.ReservationOwnerMismatchException;
+import roomescape.infrastructure.AdminAuthorizationInterceptor;
+import roomescape.infrastructure.LoginCheckInterceptor;
+import roomescape.infrastructure.LoginUserArgumentResolver;
+import roomescape.infrastructure.WebConfig;
 import roomescape.service.ReservationService;
 
-@WebMvcTest(ReservationController.class)
+@WebMvcTest(controllers = ReservationController.class,
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
+                classes = {WebConfig.class, LoginCheckInterceptor.class,
+                        AdminAuthorizationInterceptor.class, LoginUserArgumentResolver.class}))
+@Import(LoginUserTestResolverConfig.class)
 class ReservationControllerTest {
 
     @Autowired
@@ -52,27 +63,17 @@ class ReservationControllerTest {
     private ReservationService reservationService;
 
     @Test
-    void GET_reservations_서비스가_반환한_목록과_hasNext를_그대로_응답한다() throws Exception {
-        given(reservationService.getReservations(0, 20, null))
+    void GET_reservations_mine_로그인_사용자의_예약_목록을_응답한다() throws Exception {
+        given(reservationService.getMyReservations(1L))
                 .willReturn(ReservationResponses.of(List.of(sampleReservation(1L)), false));
 
-        mockMvc.perform(get("/reservations"))
+        mockMvc.perform(get("/reservations/mine"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reservations.size()").value(1))
                 .andExpect(jsonPath("$.reservations[0].name").value("브라운"))
                 .andExpect(jsonPath("$.hasNext").value(false));
-    }
 
-    @Test
-    void GET_reservations_page와_size_쿼리_파라미터를_그대로_위임한다() throws Exception {
-        given(reservationService.getReservations(2, 5, null))
-                .willReturn(ReservationResponses.of(List.of(), true));
-
-        mockMvc.perform(get("/reservations?page=2&size=5"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.hasNext").value(true));
-
-        verify(reservationService).getReservations(2, 5, null);
+        verify(reservationService).getMyReservations(1L);
     }
 
     @Test
@@ -87,11 +88,10 @@ class ReservationControllerTest {
 
     @Test
     void POST_reservations_생성된_id를_Location_헤더에_담아_201을_반환한다() throws Exception {
-        given(reservationService.createReservation(any(CreateReservationRequest.class)))
+        given(reservationService.createReservation(any(User.class), any(CreateReservationRequest.class)))
                 .willReturn(sampleReservation(7L));
 
         Map<String, Object> body = Map.of(
-                "userId", 1,
                 "date", "2026-05-06",
                 "themeId", 1,
                 "timeId", 1);
@@ -106,10 +106,9 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_서비스가_DuplicateReservationException을_던지면_409과_메시지를_반환한다() throws Exception {
         willThrow(new DuplicateReservationException())
-                .given(reservationService).createReservation(any(CreateReservationRequest.class));
+                .given(reservationService).createReservation(any(User.class), any(CreateReservationRequest.class));
 
         Map<String, Object> body = Map.of(
-                "userId", 1,
                 "date", "2026-05-06",
                 "themeId", 1,
                 "timeId", 1);
@@ -124,10 +123,9 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_서비스가_PastDateTimeReservationException을_던지면_422_와_메시지를_반환한다() throws Exception {
         willThrow(new PastDateTimeReservationException())
-                .given(reservationService).createReservation(any(CreateReservationRequest.class));
+                .given(reservationService).createReservation(any(User.class), any(CreateReservationRequest.class));
 
         Map<String, Object> body = Map.of(
-                "userId", 1,
                 "date", "2026-05-06",
                 "themeId", 1,
                 "timeId", 1);
@@ -141,7 +139,7 @@ class ReservationControllerTest {
 
     @Test
     void GET_reservations_id_서비스가_ResourceNotFoundException을_던지면_404과_메시지를_반환한다() throws Exception {
-        org.mockito.BDDMockito.given(reservationService.getReservation(9999L))
+        given(reservationService.getReservation(9999L))
                 .willThrow(new roomescape.exception.ResourceNotFoundException("예약", 9999L));
 
         mockMvc.perform(get("/reservations/9999"))
@@ -151,7 +149,7 @@ class ReservationControllerTest {
 
     @Test
     void 서비스에서_예상치_못한_예외가_발생하면_500과_메시지를_반환한다() throws Exception {
-        org.mockito.BDDMockito.given(reservationService.getReservation(1L))
+        given(reservationService.getReservation(1L))
                 .willThrow(new RuntimeException("예기치 못한 오류"));
 
         mockMvc.perform(get("/reservations/1"))
@@ -161,9 +159,8 @@ class ReservationControllerTest {
     }
 
     @Test
-    void DELETE_reservations_id_200을_반환하고_서비스에_위임한다() throws Exception {
-        mockMvc.perform(delete("/reservations/3")
-                        .param("userId", "1"))
+    void DELETE_reservations_id_200을_반환하고_로그인_사용자로_서비스에_위임한다() throws Exception {
+        mockMvc.perform(delete("/reservations/3"))
                 .andExpect(status().isOk());
 
         verify(reservationService).cancelOwnReservation(3L, 1L);
@@ -171,33 +168,30 @@ class ReservationControllerTest {
 
     @Test
     void DELETE_reservations_id_서비스가_ResourceNotFoundException을_던지면_404과_메시지를_반환한다() throws Exception {
-        org.mockito.BDDMockito.willThrow(new roomescape.exception.ResourceNotFoundException("예약", 9999L))
+        willThrow(new roomescape.exception.ResourceNotFoundException("예약", 9999L))
                 .given(reservationService).cancelOwnReservation(9999L, 1L);
 
-        mockMvc.perform(delete("/reservations/9999")
-                        .param("userId", "1"))
+        mockMvc.perform(delete("/reservations/9999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("예약을(를) 찾을 수 없습니다. id=9999"));
     }
 
     @Test
-    void DELETE_reservations_id_userId_불일치면_403과_메시지를_반환한다() throws Exception {
+    void DELETE_reservations_id_소유자_불일치면_403과_메시지를_반환한다() throws Exception {
         willThrow(new ReservationOwnerMismatchException())
-                .given(reservationService).cancelOwnReservation(1L, 99L);
+                .given(reservationService).cancelOwnReservation(1L, 1L);
 
-        mockMvc.perform(delete("/reservations/1")
-                        .param("userId", "99"))
+        mockMvc.perform(delete("/reservations/1"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("본인의 예약만 취소 혹은 변경 가능합니다."));
     }
 
     @Test
-    void PUT_reservations_id_200을_반환하고_서비스에_위임한다() throws Exception {
-        given(reservationService.updateOwnReservation(eq(1L), any(UpdateReservationRequest.class)))
+    void PUT_reservations_id_200을_반환하고_로그인_사용자로_서비스에_위임한다() throws Exception {
+        given(reservationService.updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class)))
                 .willReturn(sampleReservation(1L));
 
         Map<String, Object> body = Map.of(
-                "userId", 1,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
@@ -208,30 +202,15 @@ class ReservationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
 
-        verify(reservationService).updateOwnReservation(eq(1L), any(UpdateReservationRequest.class));
-    }
-
-    @Test
-    void PUT_reservations_id_본문의_userId가_누락되면_400과_메시지를_반환한다() throws Exception {
-        Map<String, Object> body = new HashMap<>();
-        body.put("date", "2026-06-02");
-        body.put("themeId", 1);
-        body.put("timeId", 1);
-
-        mockMvc.perform(put("/reservations/1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("userId은(는) 필수 입력값입니다."));
+        verify(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
     }
 
     @Test
     void PUT_reservations_id_서비스가_ReservationOwnerMismatchException을_던지면_403과_메시지를_반환한다() throws Exception {
         willThrow(new ReservationOwnerMismatchException())
-                .given(reservationService).updateOwnReservation(eq(1L), any(UpdateReservationRequest.class));
+                .given(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
 
         Map<String, Object> body = Map.of(
-                "userId", 99,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
@@ -246,10 +225,9 @@ class ReservationControllerTest {
     @Test
     void PUT_reservations_id_서비스가_PastDateTimeReservationException을_던지면_422과_메시지를_반환한다() throws Exception {
         willThrow(new PastDateTimeReservationException())
-                .given(reservationService).updateOwnReservation(eq(1L), any(UpdateReservationRequest.class));
+                .given(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
 
         Map<String, Object> body = Map.of(
-                "userId", 1,
                 "date", "2026-05-01",
                 "themeId", 1,
                 "timeId", 1);
@@ -264,10 +242,9 @@ class ReservationControllerTest {
     @Test
     void PUT_reservations_id_서비스가_DuplicateReservationException을_던지면_409과_메시지를_반환한다() throws Exception {
         willThrow(new DuplicateReservationException())
-                .given(reservationService).updateOwnReservation(eq(1L), any(UpdateReservationRequest.class));
+                .given(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
 
         Map<String, Object> body = Map.of(
-                "userId", 1,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
@@ -282,7 +259,7 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_본문의_date가_형식_오류면_400과_메시지를_반환한다() throws Exception {
         String body = """
-                {"userId":1,"date":"abc","themeId":1,"timeId":1}
+                {"date":"abc","themeId":1,"timeId":1}
                 """;
 
         mockMvc.perform(post("/reservations")
@@ -291,46 +268,6 @@ class ReservationControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message")
                         .value("'date' 값 'abc'은(는) yyyy-MM-dd 형식이어야 합니다."));
-    }
-
-    @Test
-    void GET_reservations_name_쿼리_파라미터가_있으면_서비스에_위임한다() throws Exception {
-        given(reservationService.getReservations(0, 20, "브라운"))
-                .willReturn(ReservationResponses.of(List.of(sampleReservation(1L)), false));
-
-        mockMvc.perform(get("/reservations?name=브라운"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.reservations.size()").value(1));
-
-        verify(reservationService).getReservations(0, 20, "브라운");
-    }
-
-    @Test
-    void GET_reservations_name이_빈_문자열이면_400과_메시지를_반환한다() throws Exception {
-        mockMvc.perform(get("/reservations?name="))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("name은(는) 최소 1자 이상이어야 합니다."));
-    }
-
-    @Test
-    void GET_reservations_page가_음수면_400과_메시지를_반환한다() throws Exception {
-        mockMvc.perform(get("/reservations?page=-1"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("page은(는) 0 이상이어야 합니다."));
-    }
-
-    @Test
-    void GET_reservations_size가_0이면_400과_메시지를_반환한다() throws Exception {
-        mockMvc.perform(get("/reservations?size=0"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("size은(는) 1 이상이어야 합니다."));
-    }
-
-    @Test
-    void GET_reservations_size가_상한_초과면_400과_메시지를_반환한다() throws Exception {
-        mockMvc.perform(get("/reservations?size=101"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("size은(는) 100 이하여야 합니다."));
     }
 
     @Test
@@ -344,7 +281,7 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_본문의_date가_존재하지_않는_날짜면_400과_메시지를_반환한다() throws Exception {
         String body = """
-                {"userId":1,"date":"2026-13-40","themeId":1,"timeId":1}
+                {"date":"2026-13-40","themeId":1,"timeId":1}
                 """;
 
         mockMvc.perform(post("/reservations")
@@ -358,7 +295,7 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_본문의_timeId가_숫자가_아니면_400과_메시지를_반환한다() throws Exception {
         String body = """
-                {"userId":1,"date":"2026-05-08","themeId":1,"timeId":"abc"}
+                {"date":"2026-05-08","themeId":1,"timeId":"abc"}
                 """;
 
         mockMvc.perform(post("/reservations")
@@ -370,23 +307,8 @@ class ReservationControllerTest {
     }
 
     @Test
-    void POST_reservations_본문의_userId가_누락되면_400과_메시지를_반환한다() throws Exception {
-        Map<String, Object> body = new HashMap<>();
-        body.put("date", "2026-05-08");
-        body.put("themeId", 1);
-        body.put("timeId", 1);
-
-        mockMvc.perform(post("/reservations")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("userId은(는) 필수 입력값입니다."));
-    }
-
-    @Test
     void POST_reservations_본문의_themeId가_누락되면_400과_메시지를_반환한다() throws Exception {
         Map<String, Object> body = new HashMap<>();
-        body.put("userId", 1);
         body.put("date", "2026-05-08");
         body.put("timeId", 1);
 
@@ -399,7 +321,7 @@ class ReservationControllerTest {
 
     @Test
     void POST_reservations_본문_JSON_문법_오류면_400과_메시지를_반환한다() throws Exception {
-        String brokenBody = "{\"userId\":1";
+        String brokenBody = "{\"themeId\":1";
 
         mockMvc.perform(post("/reservations")
                         .contentType(MediaType.APPLICATION_JSON)

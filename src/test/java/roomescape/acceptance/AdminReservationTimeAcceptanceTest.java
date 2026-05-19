@@ -13,10 +13,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import roomescape.domain.Role;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class AdminReservationTimeAcceptanceTest {
+
+    private static final String AUTHORIZATION = "Authorization";
+    private static final String MANAGER_NAME = "관리자";
 
     @LocalServerPort
     private int port;
@@ -29,11 +33,23 @@ class AdminReservationTimeAcceptanceTest {
         RestAssured.port = port;
     }
 
+    private String managerBearer() {
+        String username = MANAGER_NAME + "@test.com";
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MANAGER')",
+                    MANAGER_NAME, username);
+        } catch (org.springframework.dao.DuplicateKeyException ignored) {
+        }
+        return AuthTestSupport.bearer(username, Role.MANAGER);
+    }
+
     @Test
     void POST_admin_times_시간을_생성한다() {
         Map<String, Object> body = Map.of("startAt", "10:00");
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/times")
@@ -47,6 +63,7 @@ class AdminReservationTimeAcceptanceTest {
         Map<String, Object> body = Map.of();
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/times")
@@ -60,6 +77,7 @@ class AdminReservationTimeAcceptanceTest {
         jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (1, '10:00')");
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .when().delete("/admin/times/1")
                 .then().log().all()
                 .statusCode(200);
@@ -68,6 +86,7 @@ class AdminReservationTimeAcceptanceTest {
     @Test
     void DELETE_admin_times_없는_id면_404과_메시지를_반환한다() {
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .when().delete("/admin/times/9999")
                 .then().log().all()
                 .statusCode(404)
@@ -87,6 +106,7 @@ class AdminReservationTimeAcceptanceTest {
                 "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, 1, '2026-05-08', 1)", userId);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .when().delete("/admin/times/1")
                 .then().log().all()
                 .statusCode(409)

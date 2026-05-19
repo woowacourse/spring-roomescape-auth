@@ -6,7 +6,6 @@ import static org.hamcrest.Matchers.matchesPattern;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
-import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,10 +14,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import roomescape.domain.Role;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class ReservationAcceptanceTest {
+
+    private static final String AUTHORIZATION = "Authorization";
 
     @LocalServerPort
     private int port;
@@ -32,21 +34,7 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void GET_reservations_목록을_조회한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-06", 1L);
-
-        RestAssured.given().log().all()
-                .when().get("/reservations")
-                .then().log().all()
-                .statusCode(200)
-                .body("reservations.size()", is(1))
-                .body("reservations[0].name", equalTo("브라운"));
-    }
-
-    @Test
-    void GET_reservations_name_쿼리_파라미터로_본인의_예약만_조회한다() {
+    void GET_reservations_mine_로그인_사용자의_예약만_조회한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-05-01", 1L);
@@ -54,7 +42,8 @@ class ReservationAcceptanceTest {
         insertReservation("브라운", 1L, "2026-05-03", 1L);
 
         RestAssured.given().log().all()
-                .when().get("/reservations?name=브라운")
+                .header(AUTHORIZATION, memberBearer("브라운"))
+                .when().get("/reservations/mine")
                 .then().log().all()
                 .statusCode(200)
                 .body("reservations.size()", is(2))
@@ -62,12 +51,12 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void GET_reservations_name이_빈_문자열이면_400과_메시지를_반환한다() {
+    void GET_reservations_mine_토큰이_없으면_401과_메시지를_반환한다() {
         RestAssured.given().log().all()
-                .when().get("/reservations?name=")
+                .when().get("/reservations/mine")
                 .then().log().all()
-                .statusCode(400)
-                .body("message", equalTo("name은(는) 최소 1자 이상이어야 합니다."));
+                .statusCode(401)
+                .body("message", equalTo("인증이 필요합니다. 로그인 후 이용해주세요."));
     }
 
     @Test
@@ -77,6 +66,7 @@ class ReservationAcceptanceTest {
         insertReservation("브라운", 1L, "2026-05-06", 1L);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .when().get("/reservations/1")
                 .then().log().all()
                 .statusCode(200)
@@ -87,14 +77,14 @@ class ReservationAcceptanceTest {
     void POST_reservations_예약을_생성한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        Long userId = insertUser("브라운");
+        insertUser("브라운");
         Map<String, Object> body = Map.of(
-                "userId", userId,
                 "date", "2026-05-08",
                 "themeId", 1,
                 "timeId", 1);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -104,19 +94,37 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void POST_reservations_같은_날짜시간테마_중복이면_409과_메시지를_반환한다() {
+    void POST_reservations_토큰이_없으면_401과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        insertReservation("기존", 1L, "2026-05-08", 1L);
-
-        Long userId = insertUser("브라운");
         Map<String, Object> body = Map.of(
-                "userId", userId,
                 "date", "2026-05-08",
                 "themeId", 1,
                 "timeId", 1);
 
         RestAssured.given().log().all()
+                .contentType(ContentType.JSON)
+                .body(body)
+                .when().post("/reservations")
+                .then().log().all()
+                .statusCode(401)
+                .body("message", equalTo("인증이 필요합니다. 로그인 후 이용해주세요."));
+    }
+
+    @Test
+    void POST_reservations_같은_날짜시간테마_중복이면_409과_메시지를_반환한다() {
+        insertTheme(1L, "테마");
+        insertTime(1L, "10:00");
+        insertReservation("기존", 1L, "2026-05-08", 1L);
+        insertUser("브라운");
+
+        Map<String, Object> body = Map.of(
+                "date", "2026-05-08",
+                "themeId", 1,
+                "timeId", 1);
+
+        RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -129,15 +137,15 @@ class ReservationAcceptanceTest {
     void POST_reservations_과거_날짜_시간이면_422과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
+        insertUser("브라운");
 
-        Long userId = insertUser("브라운");
         Map<String, Object> body = Map.of(
-                "userId", userId,
                 "date", "2026-05-06",
                 "themeId", 1,
                 "timeId", 1);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -150,12 +158,14 @@ class ReservationAcceptanceTest {
     void POST_reservations_본문의_date가_형식_오류면_400과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
+        insertUser("브라운");
 
         String body = """
-                {"userId":1,"date":"abc","themeId":1,"timeId":1}
+                {"date":"abc","themeId":1,"timeId":1}
                 """;
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -165,29 +175,12 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void POST_reservations_본문의_userId가_누락되면_400과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("date", "2026-05-08");
-        body.put("themeId", 1);
-        body.put("timeId", 1);
-
-        RestAssured.given().log().all()
-                .contentType(ContentType.JSON)
-                .body(body)
-                .when().post("/reservations")
-                .then().log().all()
-                .statusCode(400)
-                .body("message", equalTo("userId은(는) 필수 입력값입니다."));
-    }
-
-    @Test
     void POST_reservations_본문_JSON_문법_오류면_400과_메시지를_반환한다() {
-        String brokenBody = "{\"userId\":1";
+        insertUser("브라운");
+        String brokenBody = "{\"themeId\":1";
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(brokenBody)
                 .when().post("/reservations")
@@ -198,7 +191,10 @@ class ReservationAcceptanceTest {
 
     @Test
     void GET_reservations_id_없는_id면_404과_메시지를_반환한다() {
+        insertUser("브라운");
+
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .when().get("/reservations/9999")
                 .then().log().all()
                 .statusCode(404)
@@ -211,15 +207,15 @@ class ReservationAcceptanceTest {
         insertTheme(2L, "테마2");
         insertTime(1L, "10:00");
         insertTime(2L, "11:00");
-        Long brownId = insertReservation("브라운", 1L, "2026-06-01", 1L);
+        insertReservation("브라운", 1L, "2026-06-01", 1L);
 
         Map<String, Object> body = Map.of(
-                "userId", brownId,
                 "date", "2026-06-02",
                 "themeId", 2,
                 "timeId", 2);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().put("/reservations/1")
@@ -229,19 +225,19 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void PUT_reservations_id_userId_불일치면_403과_메시지를_반환한다() {
+    void PUT_reservations_id_소유자_불일치면_403과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-06-01", 1L);
-        Long otherId = insertUser("다른사람");
+        insertUser("다른사람");
 
         Map<String, Object> body = Map.of(
-                "userId", otherId,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("다른사람"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().put("/reservations/1")
@@ -254,15 +250,15 @@ class ReservationAcceptanceTest {
     void PUT_reservations_id_과거_예약을_변경하려_하면_422과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        Long brownId = insertReservation("브라운", 1L, "2026-05-01", 1L);
+        insertReservation("브라운", 1L, "2026-05-01", 1L);
 
         Map<String, Object> body = Map.of(
-                "userId", brownId,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().put("/reservations/1")
@@ -275,15 +271,15 @@ class ReservationAcceptanceTest {
     void PUT_reservations_id_새_일정이_과거이면_422과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        Long brownId = insertReservation("브라운", 1L, "2026-06-01", 1L);
+        insertReservation("브라운", 1L, "2026-06-01", 1L);
 
         Map<String, Object> body = Map.of(
-                "userId", brownId,
                 "date", "2026-05-01",
                 "themeId", 1,
                 "timeId", 1);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().put("/reservations/1")
@@ -297,16 +293,16 @@ class ReservationAcceptanceTest {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertTime(2L, "11:00");
-        Long brownId = insertReservation("브라운", 1L, "2026-06-01", 1L);
+        insertReservation("브라운", 1L, "2026-06-01", 1L);
         insertReservation("다른사람", 1L, "2026-06-02", 2L);
 
         Map<String, Object> body = Map.of(
-                "userId", brownId,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 2);
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().put("/reservations/1")
@@ -319,24 +315,24 @@ class ReservationAcceptanceTest {
     void DELETE_reservations_id_본인의_예약을_취소한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        Long brownId = insertReservation("브라운", 1L, "2026-05-08", 1L);
+        insertReservation("브라운", 1L, "2026-05-08", 1L);
 
         RestAssured.given().log().all()
-                .queryParam("userId", brownId)
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(200);
     }
 
     @Test
-    void DELETE_reservations_id_userId_불일치면_403과_메시지를_반환한다() {
+    void DELETE_reservations_id_소유자_불일치면_403과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-05-06", 1L);
-        Long otherId = insertUser("다른사람");
+        insertUser("다른사람");
 
         RestAssured.given().log().all()
-                .queryParam("userId", otherId)
+                .header(AUTHORIZATION, memberBearer("다른사람"))
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(403)
@@ -345,10 +341,10 @@ class ReservationAcceptanceTest {
 
     @Test
     void DELETE_reservations_id_없는_id면_404과_메시지를_반환한다() {
-        Long userId = insertUser("브라운");
+        insertUser("브라운");
 
         RestAssured.given().log().all()
-                .queryParam("userId", userId)
+                .header(AUTHORIZATION, memberBearer("브라운"))
                 .when().delete("/reservations/9999")
                 .then().log().all()
                 .statusCode(404)
@@ -356,7 +352,7 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void DELETE_reservations_id_userId_파라미터가_누락되면_400과_메시지를_반환한다() {
+    void DELETE_reservations_id_토큰이_없으면_401과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-05-06", 1L);
@@ -364,7 +360,12 @@ class ReservationAcceptanceTest {
         RestAssured.given().log().all()
                 .when().delete("/reservations/1")
                 .then().log().all()
-                .statusCode(400);
+                .statusCode(401)
+                .body("message", equalTo("인증이 필요합니다. 로그인 후 이용해주세요."));
+    }
+
+    private String memberBearer(String name) {
+        return AuthTestSupport.bearer(name + "@test.com", Role.MEMBER);
     }
 
     private Long insertUser(String name) {

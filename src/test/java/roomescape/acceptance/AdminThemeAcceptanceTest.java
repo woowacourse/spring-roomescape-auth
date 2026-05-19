@@ -13,10 +13,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import roomescape.domain.Role;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class AdminThemeAcceptanceTest {
+
+    private static final String AUTHORIZATION = "Authorization";
+    private static final String MANAGER_NAME = "관리자";
 
     @LocalServerPort
     private int port;
@@ -29,6 +33,17 @@ class AdminThemeAcceptanceTest {
         RestAssured.port = port;
     }
 
+    private String managerBearer() {
+        String username = MANAGER_NAME + "@test.com";
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MANAGER')",
+                    MANAGER_NAME, username);
+        } catch (org.springframework.dao.DuplicateKeyException ignored) {
+        }
+        return AuthTestSupport.bearer(username, Role.MANAGER);
+    }
+
     @Test
     void POST_admin_themes_테마를_생성한다() {
         Map<String, Object> body = Map.of(
@@ -37,6 +52,7 @@ class AdminThemeAcceptanceTest {
                 "thumbnailImageUrl", "https://thumbnail.url");
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/themes")
@@ -52,6 +68,7 @@ class AdminThemeAcceptanceTest {
                 "thumbnailImageUrl", "https://thumbnail.url");
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/themes")
@@ -66,6 +83,7 @@ class AdminThemeAcceptanceTest {
                 "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (1, '공포', '무서움', 'https://thumbnail.url')");
 
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .when().delete("/admin/themes/1")
                 .then().log().all()
                 .statusCode(200);
@@ -74,6 +92,7 @@ class AdminThemeAcceptanceTest {
     @Test
     void DELETE_admin_themes_없는_id면_404과_메시지를_반환한다() {
         RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
                 .when().delete("/admin/themes/9999")
                 .then().log().all()
                 .statusCode(404)
