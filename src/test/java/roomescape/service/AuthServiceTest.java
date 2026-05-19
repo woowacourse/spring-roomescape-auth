@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.auth.JwtTokenProvider;
+import roomescape.auth.LoginMember;
 import roomescape.auth.exception.AuthenticationException;
 import roomescape.domain.Member;
 import roomescape.repository.MemberRepository;
@@ -31,7 +32,7 @@ class AuthServiceTest {
     void login_success() {
         Member member = new Member(1L, "카프카", "kafka@roomescape.com", "password");
         given(memberRepository.findByEmail("kafka@roomescape.com")).willReturn(Optional.of(member));
-        given(jwtTokenProvider.createToken(1L)).willReturn("issued-token");
+        given(jwtTokenProvider.createToken(LoginMember.from(member))).willReturn("issued-token");
 
         String token = authService.login("kafka@roomescape.com", "password");
 

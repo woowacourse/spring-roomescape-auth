@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtTokenProvider {
 
+    private static final String NAME_CLAIM = "name";
+    private static final String EMAIL_CLAIM = "email";
+
     private final SecretKey key;
     private final long validityInMilliseconds;
 
@@ -25,11 +28,13 @@ public class JwtTokenProvider {
         this.validityInMilliseconds = validityInMilliseconds;
     }
 
-    public String createToken(Long memberId) {
+    public String createToken(LoginMember member) {
         Date now = new Date();
         Date expiration = new Date(now.getTime() + validityInMilliseconds);
         return Jwts.builder()
-                .setSubject(String.valueOf(memberId))
+                .setSubject(String.valueOf(member.id()))
+                .claim(NAME_CLAIM, member.name())
+                .claim(EMAIL_CLAIM, member.email())
                 .setIssuedAt(now)
                 .setExpiration(expiration)
                 .signWith(key, SignatureAlgorithm.HS256)
@@ -45,8 +50,13 @@ public class JwtTokenProvider {
         }
     }
 
-    public Long getMemberId(String token) {
-        return Long.valueOf(parseClaims(token).getSubject());
+    public LoginMember getLoginMember(String token) {
+        Claims claims = parseClaims(token);
+        return new LoginMember(
+                Long.valueOf(claims.getSubject()),
+                claims.get(NAME_CLAIM, String.class),
+                claims.get(EMAIL_CLAIM, String.class)
+        );
     }
 
     private Claims parseClaims(String token) {

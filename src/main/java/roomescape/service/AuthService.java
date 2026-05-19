@@ -2,6 +2,7 @@ package roomescape.service;
 
 import org.springframework.stereotype.Service;
 import roomescape.auth.JwtTokenProvider;
+import roomescape.auth.LoginMember;
 import roomescape.auth.exception.AuthenticationException;
 import roomescape.domain.Member;
 import roomescape.repository.MemberRepository;
@@ -25,6 +26,6 @@ public class AuthService {
         if (!member.hasPassword(password)) {
             throw new AuthenticationException(INVALID_CREDENTIALS_MESSAGE);
         }
-        return jwtTokenProvider.createToken(member.getId());
+        return jwtTokenProvider.createToken(LoginMember.from(member));
     }
 }

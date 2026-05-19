@@ -16,9 +16,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.CookieTokenExtractor;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.controller.dto.ReservationRequest;
 import roomescape.service.AdminReservationService;
 import roomescape.service.dto.ReservationResult;
@@ -26,6 +29,7 @@ import roomescape.service.dto.ReservationTimeResult;
 import roomescape.service.dto.ThemeResult;
 
 @WebMvcTest(AdminReservationController.class)
+@Import({JwtTokenProvider.class, CookieTokenExtractor.class})
 class AdminReservationControllerTest {
 
     @Autowired

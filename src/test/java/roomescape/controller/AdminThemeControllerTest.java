@@ -14,14 +14,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.CookieTokenExtractor;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.controller.dto.ThemeRequest;
 import roomescape.service.ThemeService;
 import roomescape.service.dto.ThemeResult;
 
 @WebMvcTest(AdminThemeController.class)
+@Import({JwtTokenProvider.class, CookieTokenExtractor.class})
 class AdminThemeControllerTest {
 
     @Autowired
