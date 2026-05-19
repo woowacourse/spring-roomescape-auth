@@ -228,39 +228,25 @@
     <a href="index.html">← 메인으로</a>
 </header>
 <main>
-    <div class="search-box">
-        <input id="name-input" maxlength="30" placeholder="예약자 이름을 입력하세요" type="text">
-        <button class="btn btn-primary" id="search-btn">조회</button>
-    </div>
     <div id="results">
-        <p class="empty">이름으로 본인의 예약을 조회하세요.</p>
+        <p class="empty">불러오는 중...</p>
     </div>
 </main>
 
 <script>
-    let currentName = '';
-
-    document.getElementById('search-btn').addEventListener('click', search);
-    document.getElementById('name-input').addEventListener('keydown', e => {
-        if (e.key === 'Enter') search();
-    });
-
     async function errorMessage(res) {
         const body = await res.json().catch(() => ({}));
         return body.message || `서버 오류 (${res.status})`;
     }
 
-    async function search() {
-        const name = document.getElementById('name-input').value.trim();
+    async function loadReservations() {
         const container = document.getElementById('results');
-        if (!name) {
-            container.innerHTML = '<p class="empty">이름을 입력하세요.</p>';
-            return;
-        }
-        currentName = name;
-        container.innerHTML = '<p class="empty">불러오는 중...</p>';
         try {
-            const res = await fetch(`/user/reservations?name=${encodeURIComponent(name)}`);
+            const res = await fetch('/user/reservations');
+            if (res.status === 401) {
+                location.href = 'login.html';
+                return;
+            }
             if (!res.ok) throw new Error(await errorMessage(res));
             render(await res.json());
         } catch (e) {
@@ -268,10 +254,12 @@
         }
     }
 
+    loadReservations();
+
     function render(reservations) {
         const container = document.getElementById('results');
         if (reservations.length === 0) {
-            container.innerHTML = `<p class="empty">${currentName} 님의 예약이 없습니다.</p>`;
+            container.innerHTML = `<p class="empty">예약 내역이 없습니다.</p>`;
             return;
         }
         container.innerHTML = reservations.map(cardHtml).join('');
@@ -320,11 +308,15 @@
     async function cancel(id) {
         if (!confirm('이 예약을 취소하시겠습니까?')) return;
         try {
-            const res = await fetch(`/user/reservations/${id}?name=${encodeURIComponent(currentName)}`, {
+            const res = await fetch(`/user/reservations/${id}`, {
                 method: 'DELETE'
             });
+            if (res.status === 401) {
+                location.href = 'login.html';
+                return;
+            }
             if (!res.ok) throw new Error(await errorMessage(res));
-            search();
+            loadReservations();
         } catch (e) {
             alert('취소에 실패했습니다. ' + e.message);
         }
@@ -385,14 +377,17 @@
                 method: 'PATCH',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({
-                    name: currentName,
                     date: date,
                     timeId: Number(timeId)
                 })
             });
+            if (res.status === 401) {
+                location.href = 'login.html';
+                return;
+            }
             if (!res.ok) throw new Error(await errorMessage(res));
             alert('예약이 변경되었습니다.');
-            search();
+            loadReservations();
         } catch (e) {
             alert('변경에 실패했습니다. ' + e.message);
             saveBtn.disabled = false;

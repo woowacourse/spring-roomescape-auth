@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>로그인</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+            margin: 0;
+            background: #f5f5f7;
+            color: #1d1d1f;
+        }
+
+        header {
+            background: #1d1d1f;
+            color: #fff;
+            padding: 24px 40px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        main {
+            max-width: 420px;
+            margin: 80px auto;
+            padding: 0 24px;
+        }
+
+        .login-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 32px;
+        }
+
+        .login-card h2 {
+            margin: 0 0 24px;
+            font-size: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 15px;
+            border: 1px solid #d2d2d7;
+            border-radius: 8px;
+            outline: none;
+            font-family: inherit;
+            margin-bottom: 12px;
+        }
+
+        input:focus {
+            border-color: #007aff;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #007aff;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            margin-top: 4px;
+        }
+
+        button:hover {
+            background: #0066cc;
+        }
+
+        .error {
+            color: #ff3b30;
+            font-size: 14px;
+            margin-top: 12px;
+            min-height: 18px;
+        }
+
+        .hint {
+            color: #999;
+            font-size: 13px;
+            margin-top: 16px;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>🔑 방탈출 예약</h1>
+</header>
+<main>
+    <div class="login-card">
+        <h2>로그인</h2>
+        <input type="email" id="email" placeholder="이메일" autocomplete="username">
+        <input type="password" id="password" placeholder="비밀번호" autocomplete="current-password">
+        <button id="login-btn">로그인</button>
+        <div id="error" class="error"></div>
+        <p class="hint">테스트 계정: kafka@roomescape.com / password</p>
+    </div>
+</main>
+
+<script>
+    document.getElementById('login-btn').addEventListener('click', login);
+    document.getElementById('password').addEventListener('keydown', e => {
+        if (e.key === 'Enter') login();
+    });
+
+    async function login() {
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const error = document.getElementById('error');
+        error.textContent = '';
+
+        try {
+            const res = await fetch('/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email, password})
+            });
+
+            if (res.status === 401) {
+                error.textContent = '이메일 또는 비밀번호가 올바르지 않습니다.';
+                return;
+            }
+            if (!res.ok) throw new Error(res.status);
+            location.href = 'index.html';
+        } catch (e) {
+            error.textContent = '로그인에 실패했습니다.';
+        }
+    }
+</script>
+</body>
+</html>

@@ -147,7 +147,9 @@
 <body>
 <header>
     <h1>🔑 방탈출 예약</h1>
-    <a href="my-reservations.html">내 예약 →</a>
+    <div id="auth-links">
+        <a href="login.html">로그인 →</a>
+    </div>
 </header>
 <main>
     <section>
@@ -214,6 +216,31 @@
         }
     }
 
+    async function checkLogin() {
+        const links = document.getElementById('auth-links');
+        try {
+            const res = await fetch('/login/check');
+            if (res.ok) {
+                const member = await res.json();
+                links.innerHTML = `
+                    <span style="color: #aaa; margin-right: 16px; font-size: 14px;">${member.name} 님</span>
+                    <a href="my-reservations.html" style="margin-right: 16px;">내 예약</a>
+                    <a href="#" onclick="logout(); return false;">로그아웃</a>
+                `;
+            } else {
+                links.innerHTML = '<a href="login.html">로그인 →</a>';
+            }
+        } catch (e) {
+            links.innerHTML = '<a href="login.html">로그인 →</a>';
+        }
+    }
+
+    async function logout() {
+        await fetch('/logout', { method: 'POST' });
+        location.reload();
+    }
+
+    checkLogin();
     loadPopular();
     loadThemes();
 </script>
