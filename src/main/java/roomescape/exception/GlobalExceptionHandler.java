@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import roomescape.auth.exception.AuthenticationException;
 import roomescape.domain.exception.DomainValidationException;
 import roomescape.service.exception.PastReservationException;
 import roomescape.service.exception.ResourceConflictException;
@@ -49,6 +50,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ErrorResponse handleUnauthorized(UnauthorizedReservationException e) {
         return new ErrorResponse(ErrorCode.FORBIDDEN.name(), e.getMessage());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse handleAuthentication(AuthenticationException e) {
+        return new ErrorResponse(ErrorCode.AUTHENTICATION_FAILED.name(), e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
