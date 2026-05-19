@@ -15,9 +15,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
+import roomescape.repository.MemberRepository;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
 import roomescape.repository.ThemeRepository;
@@ -37,6 +39,9 @@ class ThemeControllerTest {
 
     @Autowired
     private ThemeRepository themeRepository;
+
+    @Autowired
+    private MemberRepository memberRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -121,11 +126,11 @@ class ThemeControllerTest {
     void 예약이_존재하는_테마_삭제시_422를_반환한다() {
         Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
+        Member iq = memberRepository.findByEmail("iq@roomescape.com").orElseThrow();
         String futureDate = LocalDate.now().plusDays(1)
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
 
-        reservationRepository.save(
-                Reservation.of("아이큐", futureDate, time, theme));
+        reservationRepository.save(Reservation.of(iq, futureDate, time, theme));
 
         Map<String, Object> response = RestAssured.given().log().all()
                 .when().delete("/admin/themes/" + theme.getId())
@@ -141,11 +146,12 @@ class ThemeControllerTest {
         Theme theme1 = themeRepository.save(Theme.of("공포", "desc", "url"));
         Theme theme2 = themeRepository.save(Theme.of("추리", "desc", "url"));
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
+        Member iq = memberRepository.findByEmail("iq@roomescape.com").orElseThrow();
 
-        jdbcTemplate.update("INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                "유저1", LocalDate.now().minusDays(1), time.getId(), theme1.getId());
-        jdbcTemplate.update("INSERT INTO reservation (name, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
-                "유저2", LocalDate.now().minusDays(1), time.getId(), theme2.getId());
+        jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                iq.getId(), LocalDate.now().minusDays(1), time.getId(), theme1.getId());
+        jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
+                iq.getId(), LocalDate.now().minusDays(1), time.getId(), theme2.getId());
 
         List<Map<String, Object>> result = RestAssured.given().log().all()
                 .when().get("/themes/famous")

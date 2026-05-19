@@ -4,6 +4,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import roomescape.controller.dto.ReservationCreateRequest;
 import roomescape.controller.dto.ReservationUpdateRequest;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationDate;
 import roomescape.domain.ReservationTime;
@@ -34,11 +35,11 @@ public class ReservationService {
         return reservationRepository.findAll();
     }
 
-    public List<Reservation> findByName(String name) {
-        return reservationRepository.findByName(name);
+    public List<Reservation> findByMember(Member member) {
+        return reservationRepository.findByMemberId(member.getId());
     }
 
-    public Reservation reserve(ReservationCreateRequest request) {
+    public Reservation reserve(Member member, ReservationCreateRequest request) {
         ReservationDate reservationDate = ReservationDate.from(request.getDate());
         ReservationTime reservationTime = reservationTimeService.find(request.getTimeId());
         Theme theme = themeService.find(request.getThemeId());
@@ -46,7 +47,7 @@ public class ReservationService {
         reservationTime.validateReservable(reservationDate.getDate());
         validateNoDuplicate(request.getTimeId(), request.getThemeId(), reservationDate);
 
-        Reservation reservation = Reservation.of(request.getName(), request.getDate(), reservationTime, theme);
+        Reservation reservation = Reservation.of(member, request.getDate(), reservationTime, theme);
         return reservationRepository.save(reservation);
     }
 
@@ -62,7 +63,7 @@ public class ReservationService {
 
         reservationRepository.update(reservationId, newDate.getDate(), request.getTimeId());
 
-        return Reservation.of(reservationId, existing.getName(), newDate, newTime, existing.getTheme());
+        return Reservation.of(reservationId, existing.getMember(), newDate, newTime, existing.getTheme());
     }
 
     public void cancel(long reservationId) {

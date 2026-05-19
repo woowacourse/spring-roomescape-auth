@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.controller.dto.ReservationCreateRequest;
 import roomescape.controller.dto.ReservationUpdateRequest;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
@@ -33,6 +34,9 @@ class ReservationServiceTest {
     private static final String FUTURE_DATE2 = LocalDate.now().plusDays(2)
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
 
+    private static final Member IQ = Member.of(2L, "아이큐", "iq@roomescape.com", "iqpass", "USER");
+    private static final Member BROWN = Member.of(3L, "브라운", "brown@roomescape.com", "brownpass", "USER");
+
     @InjectMocks
     private ReservationService reservationService;
 
@@ -47,32 +51,32 @@ class ReservationServiceTest {
 
     @Test
     void 예약을_생성한다() {
-        ReservationCreateRequest request = new ReservationCreateRequest("아이큐", FUTURE_DATE, 1L, 1L);
+        ReservationCreateRequest request = new ReservationCreateRequest(FUTURE_DATE, 1L, 1L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
-        Reservation saved = Reservation.of(1L, "아이큐", FUTURE_DATE, time, theme);
+        Reservation saved = Reservation.of(1L, IQ, FUTURE_DATE, time, theme);
 
         given(reservationTimeService.find(1L)).willReturn(time);
         given(themeService.find(1L)).willReturn(theme);
         given(reservationRepository.findByTimeAndTheme(any(), any())).willReturn(List.of());
         given(reservationRepository.save(any())).willReturn(saved);
 
-        Reservation result = reservationService.reserve(request);
+        Reservation result = reservationService.reserve(IQ, request);
 
         assertThat(result.getId()).isEqualTo(1L);
         assertThat(result.getName()).isEqualTo("아이큐");
     }
 
     @Test
-    void 이름으로_예약을_조회한다() {
+    void 회원으로_예약을_조회한다() {
         ReservationTime time = ReservationTime.of(1L, "10:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
         List<Reservation> reservations = List.of(
-                Reservation.of(1L, "아이큐", FUTURE_DATE, time, theme)
+                Reservation.of(1L, IQ, FUTURE_DATE, time, theme)
         );
-        given(reservationRepository.findByName("아이큐")).willReturn(reservations);
+        given(reservationRepository.findByMemberId(IQ.getId())).willReturn(reservations);
 
-        List<Reservation> result = reservationService.findByName("아이큐");
+        List<Reservation> result = reservationService.findByMember(IQ);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getName()).isEqualTo("아이큐");
@@ -83,7 +87,7 @@ class ReservationServiceTest {
         ReservationTime oldTime = ReservationTime.of(1L, "10:00");
         ReservationTime newTime = ReservationTime.of(2L, "11:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
-        Reservation existing = Reservation.of(1L, "아이큐", FUTURE_DATE, oldTime, theme);
+        Reservation existing = Reservation.of(1L, IQ, FUTURE_DATE, oldTime, theme);
         LocalDate newDate = LocalDate.parse(FUTURE_DATE2);
 
         given(reservationRepository.findById(1L)).willReturn(Optional.of(existing));
@@ -99,16 +103,16 @@ class ReservationServiceTest {
 
     @Test
     void 중복_예약시_ConflictException이_발생한다() {
-        ReservationCreateRequest request = new ReservationCreateRequest("아이큐", FUTURE_DATE, 1L, 1L);
+        ReservationCreateRequest request = new ReservationCreateRequest(FUTURE_DATE, 1L, 1L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
-        Reservation existing = Reservation.of(1L, "기존유저", FUTURE_DATE, time, theme);
+        Reservation existing = Reservation.of(1L, BROWN, FUTURE_DATE, time, theme);
 
         given(reservationTimeService.find(1L)).willReturn(time);
         given(themeService.find(1L)).willReturn(theme);
         given(reservationRepository.findByTimeAndTheme(any(), any())).willReturn(List.of(existing));
 
-        assertThatThrownBy(() -> reservationService.reserve(request))
+        assertThatThrownBy(() -> reservationService.reserve(IQ, request))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("해당 날짜, 테마, 시간에 이미 중복된 예약이 존재합니다.");
     }
@@ -124,14 +128,14 @@ class ReservationServiceTest {
 
     @Test
     void 과거_날짜_예약시_BusinessRuleViolationException이_발생한다() {
-        ReservationCreateRequest request = new ReservationCreateRequest("아이큐", "2020-01-01", 1L, 1L);
+        ReservationCreateRequest request = new ReservationCreateRequest("2020-01-01", 1L, 1L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
 
         given(reservationTimeService.find(1L)).willReturn(time);
         given(themeService.find(1L)).willReturn(theme);
 
-        assertThatThrownBy(() -> reservationService.reserve(request))
+        assertThatThrownBy(() -> reservationService.reserve(IQ, request))
                 .isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessage("지나간 날짜·시간에는 예약할 수 없습니다.");
     }
@@ -141,7 +145,7 @@ class ReservationServiceTest {
         ReservationTime oldTime = ReservationTime.of(1L, "10:00");
         ReservationTime newTime = ReservationTime.of(2L, "10:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
-        Reservation existing = Reservation.of(1L, "아이큐", FUTURE_DATE, oldTime, theme);
+        Reservation existing = Reservation.of(1L, IQ, FUTURE_DATE, oldTime, theme);
 
         given(reservationRepository.findById(1L)).willReturn(Optional.of(existing));
         given(reservationTimeService.find(2L)).willReturn(newTime);
@@ -158,8 +162,8 @@ class ReservationServiceTest {
         ReservationTime oldTime = ReservationTime.of(1L, "10:00");
         ReservationTime newTime = ReservationTime.of(2L, "11:00");
         Theme theme = Theme.of(1L, "공포", "desc", "url");
-        Reservation existing = Reservation.of(1L, "아이큐", FUTURE_DATE, oldTime, theme);
-        Reservation other = Reservation.of(2L, "다른유저", FUTURE_DATE2, newTime, theme);
+        Reservation existing = Reservation.of(1L, IQ, FUTURE_DATE, oldTime, theme);
+        Reservation other = Reservation.of(2L, BROWN, FUTURE_DATE2, newTime, theme);
 
         given(reservationRepository.findById(1L)).willReturn(Optional.of(existing));
         given(reservationTimeService.find(2L)).willReturn(newTime);
@@ -174,13 +178,13 @@ class ReservationServiceTest {
 
     @Test
     void 존재하지_않는_테마로_예약시_NotFoundException이_발생한다() {
-        ReservationCreateRequest request = new ReservationCreateRequest("아이큐", FUTURE_DATE, 1L, 999L);
+        ReservationCreateRequest request = new ReservationCreateRequest(FUTURE_DATE, 1L, 999L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
 
         given(reservationTimeService.find(1L)).willReturn(time);
         given(themeService.find(999L)).willThrow(new NotFoundException("존재하지 않는 테마입니다"));
 
-        assertThatThrownBy(() -> reservationService.reserve(request))
+        assertThatThrownBy(() -> reservationService.reserve(IQ, request))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("존재하지 않는 테마입니다");
     }

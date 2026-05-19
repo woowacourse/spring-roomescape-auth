@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import roomescape.auth.AuthRequired;
+import roomescape.auth.LoginMember;
 import roomescape.controller.dto.ReservationCreateRequest;
 import roomescape.controller.dto.ReservationResponse;
 import roomescape.controller.dto.ReservationUpdateRequest;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.service.ReservationService;
 
@@ -28,23 +30,31 @@ public class ReservationController {
     }
 
     @GetMapping
-    public List<ReservationResponse> findAll(@RequestParam(required = false) String name) {
-        List<Reservation> reservations = (name != null)
-                ? reservationService.findByName(name)
-                : reservationService.findAll();
-        return reservations.stream()
+    public List<ReservationResponse> findAll() {
+        return reservationService.findAll().stream()
+                .map(ReservationResponse::toDto)
+                .toList();
+    }
+
+    @GetMapping("/mine")
+    @AuthRequired
+    public List<ReservationResponse> findMine(@LoginMember Member member) {
+        return reservationService.findByMember(member).stream()
                 .map(ReservationResponse::toDto)
                 .toList();
     }
 
     @PostMapping
+    @AuthRequired
     @ResponseStatus(HttpStatus.CREATED)
-    public ReservationResponse create(@RequestBody ReservationCreateRequest dto) {
-        Reservation reservation = reservationService.reserve(dto);
+    public ReservationResponse create(@LoginMember Member member,
+            @RequestBody ReservationCreateRequest dto) {
+        Reservation reservation = reservationService.reserve(member, dto);
         return ReservationResponse.toDto(reservation);
     }
 
     @PatchMapping("/{id}")
+    @AuthRequired
     @ResponseStatus(HttpStatus.OK)
     public ReservationResponse update(@PathVariable Long id, @RequestBody ReservationUpdateRequest dto) {
         Reservation reservation = reservationService.update(id, dto);
@@ -52,6 +62,7 @@ public class ReservationController {
     }
 
     @DeleteMapping("/{id}")
+    @AuthRequired
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         reservationService.cancel(id);

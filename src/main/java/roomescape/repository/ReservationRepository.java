@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Repository;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
@@ -16,7 +17,11 @@ import roomescape.domain.Theme;
 public class ReservationRepository {
     private static final RowMapper<Reservation> RESERVATION_ROW_MAPPER = (resultSet, rowNum) -> Reservation.of(
             resultSet.getLong("reservation_id"),
-            resultSet.getString("name"),
+            Member.of(resultSet.getLong("member_id"),
+                    resultSet.getString("member_name"),
+                    resultSet.getString("email"),
+                    resultSet.getString("password"),
+                    resultSet.getString("role")),
             resultSet.getString("date"),
             ReservationTime.of(resultSet.getLong("time_id"), resultSet.getString("start_at")),
             Theme.of(resultSet.getLong("theme_id"), resultSet.getString("theme_name"),
@@ -24,8 +29,12 @@ public class ReservationRepository {
 
     private static final String SELECT_ALL = """
             SELECT r.id   AS reservation_id,
-                   r.name,
                    r.date,
+                   m.id   AS member_id,
+                   m.name AS member_name,
+                   m.email,
+                   m.password,
+                   m.role,
                    rt.id  AS time_id,
                    rt.start_at,
                    t.id   AS theme_id,
@@ -33,12 +42,13 @@ public class ReservationRepository {
                    t.description,
                    t.thumbnail_url
             FROM reservation r
-            INNER JOIN reservation_time rt ON r.time_id  = rt.id
+            INNER JOIN member            m  ON r.member_id = m.id
+            INNER JOIN reservation_time rt ON r.time_id   = rt.id
             INNER JOIN theme             t  ON r.theme_id = t.id
             """;
     private static final String SELECT_BY_ID = SELECT_ALL + "WHERE r.id = ?";
     private static final String SELECT_BY_TIME_AND_THEME = SELECT_ALL + "WHERE r.time_id = ? AND r.theme_id = ?";
-    private static final String SELECT_BY_NAME = SELECT_ALL + "WHERE r.name = ?";
+    private static final String SELECT_BY_MEMBER = SELECT_ALL + "WHERE r.member_id = ?";
 
     private final JdbcTemplate jdbcTemplate;
     private final SimpleJdbcInsert simpleJdbcInsert;
@@ -59,20 +69,20 @@ public class ReservationRepository {
         return jdbcTemplate.query(SELECT_ALL, RESERVATION_ROW_MAPPER);
     }
 
-    public List<Reservation> findByName(String name) {
-        return jdbcTemplate.query(SELECT_BY_NAME, RESERVATION_ROW_MAPPER, name);
+    public List<Reservation> findByMemberId(long memberId) {
+        return jdbcTemplate.query(SELECT_BY_MEMBER, RESERVATION_ROW_MAPPER, memberId);
     }
 
     public Reservation save(Reservation reservation) {
         Map<String, Object> params = Map.of(
-                "name", reservation.getName(),
+                "member_id", reservation.getMember().getId(),
                 "date", reservation.getDate().getDate(),
                 "time_id", reservation.getTime().getId(),
                 "theme_id", reservation.getTheme().getId()
         );
         long generatedKey = simpleJdbcInsert.executeAndReturnKey(params).longValue();
-        return Reservation.of(generatedKey, reservation.getName(), reservation.getDate(), reservation.getTime(),
-                reservation.getTheme());
+        return Reservation.of(generatedKey, reservation.getMember(), reservation.getDate(),
+                reservation.getTime(), reservation.getTheme());
     }
 
     public void deleteById(Long id) {

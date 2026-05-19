@@ -10,12 +10,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
 
 @JdbcTest
-@Import({ThemeRepository.class, ReservationTimeRepository.class, ReservationRepository.class})
+@Import({ThemeRepository.class, ReservationTimeRepository.class, ReservationRepository.class,
+        MemberRepository.class})
 class ThemeRepositoryTest {
 
     @Autowired
@@ -27,11 +29,16 @@ class ThemeRepositoryTest {
     @Autowired
     private ReservationRepository reservationRepository;
 
+    @Autowired
+    private MemberRepository memberRepository;
+
     private Theme savedTheme;
+    private Member member;
 
     @BeforeEach
     void setUp() {
         savedTheme = themeRepository.save(Theme.of("공포", "무서운 테마", "https://example.com/img.jpg"));
+        member = memberRepository.findByEmail("iq@roomescape.com").orElseThrow();
     }
 
     @Test
@@ -73,9 +80,9 @@ class ThemeRepositoryTest {
         LocalDate yesterday = LocalDate.now().minusDays(1);
         LocalDate twoDaysAgo = LocalDate.now().minusDays(2);
 
-        reservationRepository.save(Reservation.of("유저1", yesterday.toString(), time, savedTheme));
-        reservationRepository.save(Reservation.of("유저2", twoDaysAgo.toString(), time, savedTheme));
-        reservationRepository.save(Reservation.of("유저3", yesterday.toString(), time, theme2));
+        reservationRepository.save(Reservation.of(member, yesterday.toString(), time, savedTheme));
+        reservationRepository.save(Reservation.of(member, twoDaysAgo.toString(), time, savedTheme));
+        reservationRepository.save(Reservation.of(member, yesterday.toString(), time, theme2));
 
         List<Theme> famous = themeRepository.findFamous(7, LocalDate.now(), 10);
 
@@ -89,7 +96,7 @@ class ThemeRepositoryTest {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
         LocalDate eightDaysAgo = LocalDate.now().minusDays(8);
 
-        reservationRepository.save(Reservation.of("유저1", eightDaysAgo.toString(), time, savedTheme));
+        reservationRepository.save(Reservation.of(member, eightDaysAgo.toString(), time, savedTheme));
 
         List<Theme> famous = themeRepository.findFamous(7, LocalDate.now(), 10);
 
@@ -100,7 +107,7 @@ class ThemeRepositoryTest {
     void 테마에_예약이_존재하면_true를_반환한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
         reservationRepository.save(
-                Reservation.of("아이큐", LocalDate.now().plusDays(1).toString(), time, savedTheme));
+                Reservation.of(member, LocalDate.now().plusDays(1).toString(), time, savedTheme));
 
         assertThat(reservationRepository.existsByThemeId(savedTheme.getId())).isTrue();
     }
