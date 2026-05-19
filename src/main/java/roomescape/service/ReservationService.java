@@ -90,13 +90,7 @@ public class ReservationService {
         return updated;
     }
 
-    private void validateNotDuplicatedForUpdate(Reservation existing, Reservation updated) {
-        if (existing.hasSameSlot(updated)) {
-            return;
-        }
-        validateNotDuplicated(updated);
-    }
-
+    @Transactional
     public void deleteReservation(Long id) {
         int affected = reservationRepository.deleteById(id);
         if (affected == 0) {
@@ -104,6 +98,7 @@ public class ReservationService {
         }
     }
 
+    @Transactional
     public void cancelOwnReservation(Long id, String name) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("예약", id));
@@ -111,6 +106,13 @@ public class ReservationService {
         validateExistingNotInPast(reservation);
 
         reservationRepository.deleteById(id);
+    }
+
+    private void validateNotDuplicatedForUpdate(Reservation existing, Reservation updated) {
+        if (existing.hasSameSlot(updated)) {
+            return;
+        }
+        validateNotDuplicated(updated);
     }
 
     private static void validateReservationOwner(String name, Reservation reservation) {
