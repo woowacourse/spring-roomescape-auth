@@ -1,6 +1,9 @@
 package roomescape.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static roomescape.AuthTestSupport.IQ_EMAIL;
+import static roomescape.AuthTestSupport.IQ_PASSWORD;
+import static roomescape.AuthTestSupport.loginAndGetCookie;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
@@ -36,7 +39,10 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void 존재하지_않는_예약_취소시_404를_반환한다() {
+        String sessionId = loginAndGetCookie(IQ_EMAIL, IQ_PASSWORD);
+
         Map<String, Object> response = RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .when().delete("/reservations/999")
                 .then().log().all()
                 .statusCode(404)
@@ -48,7 +54,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void 존재하지_않는_시간_삭제시_404를_반환한다() {
         Map<String, Object> response = RestAssured.given().log().all()
-                .when().delete("/admin/times/999")  // 변경
+                .when().delete("/admin/times/999")
                 .then().log().all()
                 .statusCode(404)
                 .extract().jsonPath().getMap(".");
@@ -62,12 +68,13 @@ class GlobalExceptionHandlerTest {
         Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
 
         Map<String, Object> params = Map.of(
-                "name", "브라운",
                 "timeId", time.getId(),
                 "themeId", theme.getId()
         );
+        String sessionId = loginAndGetCookie(IQ_EMAIL, IQ_PASSWORD);
 
         Map<String, Object> response = RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .contentType(ContentType.JSON)
                 .body(params)
                 .when().post("/reservations")
@@ -76,27 +83,5 @@ class GlobalExceptionHandlerTest {
                 .extract().jsonPath().getMap(".");
 
         assertThat(response.get("message")).isEqualTo("날짜를 입력해야 합니다.");
-    }
-
-    @Test
-    void 이름이_null인_예약_생성시_400을_반환한다() {
-        ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
-
-        Map<String, Object> params = Map.of(
-                "date", "2027-06-01",
-                "timeId", time.getId(),
-                "themeId", theme.getId()
-        );
-
-        Map<String, Object> response = RestAssured.given().log().all()
-                .contentType(ContentType.JSON)
-                .body(params)
-                .when().post("/reservations")
-                .then().log().all()
-                .statusCode(400)
-                .extract().jsonPath().getMap(".");
-
-        assertThat(response.get("message")).isNotNull();
     }
 }

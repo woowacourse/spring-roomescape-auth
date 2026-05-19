@@ -1,6 +1,9 @@
 package roomescape;
 
 import static org.hamcrest.Matchers.is;
+import static roomescape.AuthTestSupport.IQ_EMAIL;
+import static roomescape.AuthTestSupport.IQ_PASSWORD;
+import static roomescape.AuthTestSupport.loginAndGetCookie;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
@@ -39,7 +42,6 @@ public class ReservationAndTimeIntegrationTest {
     @BeforeEach
     void init() {
         RestAssured.port = port;
-        // 현재 시간보다 1시간 뒤 시간으로 저장
         LocalTime futureTime = LocalTime.now().plusHours(1).withSecond(0).withNano(0);
         savedTime = reservationTimeRepository.save(
                 ReservationTime.of(futureTime.format(DateTimeFormatter.ofPattern("HH:mm"))));
@@ -61,12 +63,14 @@ public class ReservationAndTimeIntegrationTest {
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
 
         Map<String, Object> params = new HashMap<>();
-        params.put("name", "브라운");
         params.put("date", futureDate);
         params.put("timeId", savedTime.getId());
         params.put("themeId", savedTheme.getId());
 
+        String sessionId = loginAndGetCookie(IQ_EMAIL, IQ_PASSWORD);
+
         int createdId = RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .contentType(ContentType.JSON)
                 .body(params)
                 .when().post("/reservations")
@@ -81,6 +85,7 @@ public class ReservationAndTimeIntegrationTest {
                 .body("size()", is(1));
 
         RestAssured.given().log().all()
+                .cookie("JSESSIONID", sessionId)
                 .when().delete("/reservations/" + createdId)
                 .then().log().all()
                 .statusCode(204);

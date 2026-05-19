@@ -1,6 +1,9 @@
 package roomescape;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static roomescape.AuthTestSupport.IQ_EMAIL;
+import static roomescape.AuthTestSupport.IQ_PASSWORD;
+import static roomescape.AuthTestSupport.loginAndGetCookie;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
@@ -33,7 +36,7 @@ class RoomescapeApplicationTest {
     void 예약_생성_후_사용_시간_조회시_해당_시간이_제외된다() {
         int before = availableCount(AVAILABLE_DATE, 1);
 
-        reserve("제제", AVAILABLE_DATE, 1L, 1L);
+        reserve(AVAILABLE_DATE, 1L, 1L);
 
         int after = availableCount(AVAILABLE_DATE, 1);
         assertThat(after).isEqualTo(before - 1);
@@ -55,7 +58,7 @@ class RoomescapeApplicationTest {
     void 다른_테마_예약은_사용_시간_조회에_영향을_주지_않는다() {
         int before = availableCount(AVAILABLE_DATE, 1);
 
-        reserve("제제", AVAILABLE_DATE, 1L, 2L);
+        reserve(AVAILABLE_DATE, 1L, 2L);
 
         int after = availableCount(AVAILABLE_DATE, 1);
         assertThat(after).isEqualTo(before);
@@ -91,14 +94,16 @@ class RoomescapeApplicationTest {
                 .extract().jsonPath().getList(".").size();
     }
 
-    private void reserve(String name, String date, Long timeId, Long themeId) {
+    private void reserve(String date, Long timeId, Long themeId) {
         Map<String, Object> params = new HashMap<>();
-        params.put("name", name);
         params.put("date", date);
         params.put("timeId", timeId);
         params.put("themeId", themeId);
 
+        String sessionId = loginAndGetCookie(IQ_EMAIL, IQ_PASSWORD);
+
         RestAssured.given()
+                .cookie("JSESSIONID", sessionId)
                 .contentType(ContentType.JSON)
                 .body(params)
                 .when().post("/reservations")
