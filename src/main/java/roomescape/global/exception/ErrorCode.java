@@ -21,6 +21,8 @@ public enum ErrorCode {
 
     THEME_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 테마입니다."),
     THEME_IN_USE(HttpStatus.CONFLICT, "예약이 존재하는 테마는 삭제할 수 없습니다."),
+
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "회원 정보가 올바르지 않습니다.")
     ;
 
     private final HttpStatus status;

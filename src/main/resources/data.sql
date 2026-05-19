@@ -1,3 +1,7 @@
+INSERT INTO member (email, password, name) VALUES ('jinwoo@test.com', '1234', '박진우');
+INSERT INTO member (email, password, name) VALUES ('admin@test.com', '1234', '어셔');
+INSERT INTO member (email, password, name) VALUES ('woowahan@test.com', '1234', '어어셔');
+
 -- 시간 (08:00 ~ 20:00, 3시간 간격, 5개)
 INSERT INTO reservation_time (start_at) VALUES ('08:00');
 INSERT INTO reservation_time (start_at) VALUES ('10:00');
