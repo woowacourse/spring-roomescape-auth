@@ -14,7 +14,8 @@ public class RoomescapeExceptionStatusMapper {
             DuplicateReservationException.class, HttpStatus.CONFLICT,
             ReservationTimeInUseException.class, HttpStatus.CONFLICT,
             PastDateTimeReservationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
-            PastReservationModificationException.class, HttpStatus.UNPROCESSABLE_ENTITY
+            PastReservationModificationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
+            DuplicateUsernameException.class, HttpStatus.CONFLICT
     );
 
     public HttpStatus statusOf(RoomescapeBaseException exception) {
