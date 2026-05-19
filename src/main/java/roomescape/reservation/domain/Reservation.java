@@ -2,28 +2,30 @@ package roomescape.reservation.domain;
 
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
+import roomescape.member.domain.Member;
 import roomescape.theme.domain.Theme;
 import roomescape.time.domain.ReservationTime;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 public class Reservation {
 
     private Long id;
-    private String name;
+    private Member member;
     private LocalDate date;
     private ReservationTime time;
     private Theme theme;
 
-    public Reservation(Long id, String name, LocalDate date, ReservationTime time, Theme theme) {
-        validateReservationName(name);
+    public Reservation(Long id, Member member, LocalDate date, ReservationTime time, Theme theme) {
+        validateMember(member);
         validateReservationDate(date);
         validateReservationTime(time);
         validateTheme(theme);
 
         this.id = id;
-        this.name = name;
+        this.member = member;
         this.date = date;
         this.time = time;
         this.theme = theme;
@@ -33,8 +35,8 @@ public class Reservation {
         return id;
     }
 
-    public String getName() {
-        return name;
+    public Member getMember() {
+        return member;
     }
 
     public LocalDate getDate() {
@@ -49,8 +51,8 @@ public class Reservation {
         return theme;
     }
 
-    public void validateOwnedBy(String name) {
-        if (!this.name.equals(name)) {
+    public void validateOwnedBy(Member member) {
+        if (!this.member.getId().equals(member.getId())) {
             throw new BusinessException(ErrorCode.RESERVATION_FORBIDDEN);
         }
     }
@@ -79,9 +81,21 @@ public class Reservation {
         }
     }
 
-    private static void validateReservationName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("예약자 이름은 비어있을 수 없습니다.");
+    private static void validateMember(Member member) {
+        if (member == null) {
+            throw new IllegalArgumentException("예약자는 비어있을 수 없습니다.");
         }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == null || getClass() != o.getClass()) return false;
+        Reservation that = (Reservation) o;
+        return Objects.equals(id, that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(id);
     }
 }

@@ -1,19 +1,22 @@
 package roomescape.member.domain;
 
 public class Member {
-    private Long id;
-    private String email;
-    private String password;
-    private String name;
+    private final Long id;
+    private final String email;
+    private final String password;
+    private final String name;
+    private final Role role;
 
-    public Member(Long id, String name, String email, String password) {
+    public Member(Long id, String name, String email, String password, Role role) {
         validateName(name);
         validateEmail(email);
         validatePassword(password);
+        validateRole(role);
         this.id = id;
         this.name = name;
         this.email = email;
         this.password = password;
+        this.role = role;
     }
 
     private void validateEmail(String email) {
@@ -34,6 +37,12 @@ public class Member {
         }
     }
 
+    private void validateRole(Role role) {
+        if (role == null) {
+            throw new IllegalArgumentException("회원 권한은 비어있을 수 없습니다.");
+        }
+    }
+
     public Long getId() {
         return id;
     }
@@ -50,7 +59,15 @@ public class Member {
         return password;
     }
 
+    public Role getRole() {
+        return role;
+    }
+
     public boolean isMatch(String password) {
         return password.equals(this.password);
+    }
+
+    public boolean isAdmin() {
+        return this.role == Role.ADMIN;
     }
 }

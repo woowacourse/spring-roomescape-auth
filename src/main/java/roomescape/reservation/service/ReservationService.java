@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
+import roomescape.member.domain.Member;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.repository.ReservationRepository;
 import roomescape.theme.domain.Theme;
@@ -30,11 +31,11 @@ public class ReservationService {
     }
 
     public List<Reservation> getReservations() {
-        return reservationRepository.findAllWithTime();
+        return reservationRepository.findAll();
     }
 
     @Transactional
-    public Reservation createReservation(String name, LocalDate date, Long timeId, Long themeId) {
+    public Reservation createReservation(Member member, LocalDate date, Long timeId, Long themeId) {
         ReservationTime time = reservationTimeRepository.findById(timeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_TIME_NOT_FOUND));
         Theme theme = themeRepository.findById(themeId)
@@ -43,7 +44,7 @@ public class ReservationService {
         if (reservationRepository.existsByDateAndTimeIdAndThemeId(date, timeId, themeId)) {
             throw new BusinessException(ErrorCode.RESERVATION_DUPLICATE);
         }
-        Reservation reservation = new Reservation(null, name, date, time, theme);
+        Reservation reservation = new Reservation(null, member, date, time, theme);
 
         return reservationRepository.save(reservation);
     }
@@ -61,24 +62,24 @@ public class ReservationService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
     }
 
-    public List<Reservation> getUserReservations(String name) {
-        return reservationRepository.findByName(name);
+    public List<Reservation> getMemberReservations(Member member) {
+        return reservationRepository.findByMemberId(member.getId());
     }
 
     @Transactional
-    public void cancelUserReservation(Long id, String name) {
+    public void cancelMemberReservation(Long id, Member member) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-        reservation.validateOwnedBy(name);
+        reservation.validateOwnedBy(member);
         reservation.validateNotExpired(LocalDateTime.now());
         reservationRepository.deleteById(id);
     }
 
     @Transactional
-    public Reservation updateUserReservation(Long id, String name, LocalDate date, Long timeId) {
+    public Reservation updateMemberReservation(Long id, Member member, LocalDate date, Long timeId) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-        reservation.validateOwnedBy(name);
+        reservation.validateOwnedBy(member);
         reservation.validateNotExpired(LocalDateTime.now());
 
         ReservationTime newTime = reservationTimeRepository.findById(timeId)

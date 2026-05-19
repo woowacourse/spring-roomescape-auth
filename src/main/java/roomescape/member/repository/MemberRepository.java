@@ -6,6 +6,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import roomescape.member.domain.Member;
+import roomescape.member.domain.Role;
 
 import java.sql.PreparedStatement;
 import java.util.Optional;
@@ -20,7 +21,7 @@ public class MemberRepository {
     }
 
     public Optional<Member> findByEmail(String email) {
-        String sql = "SELECT id, email, password, name " +
+        String sql = "SELECT id, email, password, name, role " +
                 "FROM member " +
                 "WHERE email = ?";
         return jdbcTemplate.query(sql, memberRowMapper(), email)
@@ -29,7 +30,7 @@ public class MemberRepository {
     }
 
     public Optional<Member> findById(Long id) {
-        String sql = "SELECT id, email, password, name " +
+        String sql = "SELECT id, email, password, name, role " +
                 "FROM member " +
                 "WHERE id = ?";
         return jdbcTemplate.query(sql, memberRowMapper(), id)
@@ -38,8 +39,8 @@ public class MemberRepository {
     }
 
     public Optional<Member> save(Member member) {
-        String sql = "INSERT INTO member (email, password, name) " +
-                "VALUES (?, ?, ?)";
+        String sql = "INSERT INTO member (email, password, name, role) " +
+                "VALUES (?, ?, ?, ?)";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -47,6 +48,7 @@ public class MemberRepository {
             ps.setString(1, member.getEmail());
             ps.setString(2, member.getPassword());
             ps.setString(3, member.getName());
+            ps.setString(4, member.getRole().name());
             return ps;
         }, keyHolder);
 
@@ -59,7 +61,8 @@ public class MemberRepository {
                 rs.getLong("id"),
                 rs.getString("name"),
                 rs.getString("email"),
-                rs.getString("password")
+                rs.getString("password"),
+                Role.valueOf(rs.getString("role"))
         );
     }
 }

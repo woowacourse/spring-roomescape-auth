@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import roomescape.auth.LoginMember;
+import roomescape.member.domain.Member;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.dto.ReservationCreateRequest;
 import roomescape.reservation.dto.ReservationResponse;
@@ -24,9 +26,10 @@ public class ReservationController {
 
     @PostMapping
     public ResponseEntity<ReservationResponse> createReservation(
-            @Valid @RequestBody ReservationCreateRequest request) {
+            @Valid @RequestBody ReservationCreateRequest request,
+            @LoginMember Member loginMember) {
         Reservation reservation = reservationService.createReservation(
-                request.name(),
+                loginMember,
                 request.date(),
                 request.timeId(),
                 request.themeId());
@@ -35,8 +38,9 @@ public class ReservationController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ReservationResponse>> getUserReservations(@RequestParam("name") String name) {
-        List<Reservation> userReservation = reservationService.getUserReservations(name);
+    public ResponseEntity<List<ReservationResponse>> getMemberReservations(
+            @LoginMember Member loginMember) {
+        List<Reservation> userReservation = reservationService.getMemberReservations(loginMember);
         List<ReservationResponse> response = userReservation.stream()
                 .map(ReservationResponse::from)
                 .toList();
@@ -44,22 +48,20 @@ public class ReservationController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> cancelUserReservation(
+    public ResponseEntity<Void> cancelMemberReservation(
             @PathVariable("id") Long id,
-            @RequestParam("name") String name
-    ) {
-        reservationService.cancelUserReservation(id, name);
+            @LoginMember Member loginMember) {
+        reservationService.cancelMemberReservation(id, loginMember);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<ReservationResponse> updateUserReservation(
+    public ResponseEntity<ReservationResponse> updateMemberReservation(
             @PathVariable("id") Long id,
-            @RequestParam("name") String name,
-            @Valid @RequestBody ReservationUpdateRequest request
-            ) {
-        Reservation reservation = reservationService.updateUserReservation(
-                id, name, request.date(), request.timeId()
+            @Valid @RequestBody ReservationUpdateRequest request,
+            @LoginMember Member loginMember) {
+        Reservation reservation = reservationService.updateMemberReservation(
+                id, loginMember, request.date(), request.timeId()
         );
         ReservationResponse response = ReservationResponse.from(reservation);
         return ResponseEntity.status(HttpStatus.OK).body(response);
