@@ -99,9 +99,18 @@ class ThemeAcceptanceTest {
         jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (?, ?)", id, startAt);
     }
 
-    private void insertReservation(String name, Long themeId, String date, Long timeId) {
+    private Long insertUser(String name) {
         jdbcTemplate.update(
-                "INSERT INTO reservation(name, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                name, themeId, date, timeId);
+                "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
+                name, name + "@test.com");
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM users ORDER BY id DESC LIMIT 1", Long.class);
+    }
+
+    private void insertReservation(String name, Long themeId, String date, Long timeId) {
+        Long userId = insertUser(name);
+        jdbcTemplate.update(
+                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
+                userId, themeId, date, timeId);
     }
 }

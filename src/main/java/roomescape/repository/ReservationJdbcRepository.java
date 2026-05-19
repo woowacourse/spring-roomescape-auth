@@ -11,9 +11,12 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import roomescape.domain.Password;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
+import roomescape.domain.Role;
 import roomescape.domain.Theme;
+import roomescape.domain.User;
 
 @Repository
 public class ReservationJdbcRepository implements ReservationRepository {
@@ -21,6 +24,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
     private final JdbcTemplate jdbcTemplate;
 
     private final RowMapper<Reservation> rowMapper = (resultSet, rowNum) -> {
+        User user = new User(
+                resultSet.getString("u_username"),
+                Password.ofHashed(resultSet.getString("u_password")),
+                resultSet.getString("u_name"),
+                Role.valueOf(resultSet.getString("u_role"))
+        ).withId(resultSet.getLong("u_id"));
+
         ReservationTime time = new ReservationTime(
                 resultSet.getLong("time_id"),
                 resultSet.getTime("start_at").toLocalTime()
@@ -35,7 +45,7 @@ public class ReservationJdbcRepository implements ReservationRepository {
 
         return new Reservation(
                 resultSet.getLong("id"),
-                resultSet.getString("name"),
+                user,
                 theme,
                 resultSet.getDate("date").toLocalDate(),
                 time
@@ -49,10 +59,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
     @Override
     public List<Reservation> findAll(int limit, int offset) {
         String sql = """
-                select r.id, r.name, r.date,
+                select r.id, r.date,
+                       u.id as u_id, u.username as u_username, u.password as u_password,
+                       u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
                        th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
                 from reservation r
+                join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
                 order by r.id
@@ -64,13 +77,16 @@ public class ReservationJdbcRepository implements ReservationRepository {
     @Override
     public List<Reservation> findAllByName(String name, int limit, int offset) {
         String sql = """
-                select r.id, r.name, r.date,
+                select r.id, r.date,
+                       u.id as u_id, u.username as u_username, u.password as u_password,
+                       u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
                        th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
                 from reservation r
+                join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
-                where r.name = ?
+                where u.name = ?
                 order by r.id
                 limit ? offset ?
                 """;
@@ -80,10 +96,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
     @Override
     public Optional<Reservation> findById(Long id) {
         String sql = """
-                select r.id, r.name, r.date,
+                select r.id, r.date,
+                       u.id as u_id, u.username as u_username, u.password as u_password,
+                       u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
                        th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
                 from reservation r
+                join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
                 where r.id = ?
@@ -97,12 +116,12 @@ public class ReservationJdbcRepository implements ReservationRepository {
 
     @Override
     public Long save(Reservation reservation) {
-        String sql = "insert into reservation(name, theme_id, date, time_id) values(?, ?, ?, ?)";
+        String sql = "insert into reservation(user_id, theme_id, date, time_id) values(?, ?, ?, ?)";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(sql, new String[]{"id"});
-            ps.setString(1, reservation.getName());
+            ps.setLong(1, reservation.getUser().getId());
             ps.setLong(2, reservation.getTheme().getId());
             ps.setDate(3, Date.valueOf(reservation.getDate()));
             ps.setLong(4, reservation.getTime().getId());
@@ -120,9 +139,9 @@ public class ReservationJdbcRepository implements ReservationRepository {
 
     @Override
     public int update(Reservation reservation) {
-        String sql = "update reservation set name = ?, theme_id = ?, date = ?, time_id = ? where id = ?";
+        String sql = "update reservation set user_id = ?, theme_id = ?, date = ?, time_id = ? where id = ?";
         return jdbcTemplate.update(sql,
-                reservation.getName(),
+                reservation.getUser().getId(),
                 reservation.getTheme().getId(),
                 Date.valueOf(reservation.getDate()),
                 reservation.getTime().getId(),

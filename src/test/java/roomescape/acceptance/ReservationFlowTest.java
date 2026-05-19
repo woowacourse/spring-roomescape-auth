@@ -32,6 +32,7 @@ class ReservationFlowTest {
     void 예약_생성_후_해당_시간이_예약됨으로_변경된다() {
         insertTheme(1L, "테마명");
         insertReservationTime(1L, "10:00:00");
+        Long userId = insertUser("브라운");
 
         RestAssured.given().log().all()
                 .when().get("/themes/1/times?date=2026-05-08")
@@ -40,7 +41,7 @@ class ReservationFlowTest {
                 .body("times[0].isReserved", equalTo(false));
 
         Map<String, Object> params = Map.of(
-                "name", "브라운",
+                "userId", userId,
                 "date", "2026-05-08",
                 "timeId", 1,
                 "themeId", 1);
@@ -56,6 +57,14 @@ class ReservationFlowTest {
                 .then().log().all()
                 .statusCode(200)
                 .body("times[0].isReserved", equalTo(true));
+    }
+
+    private Long insertUser(String name) {
+        jdbcTemplate.update(
+                "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
+                name, name + "@test.com");
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM users ORDER BY id DESC LIMIT 1", Long.class);
     }
 
     private void insertTheme(Long id, String name) {

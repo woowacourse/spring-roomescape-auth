@@ -80,7 +80,11 @@ class AdminReservationTimeAcceptanceTest {
         jdbcTemplate.update(
                 "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (1, '테마', '설명', 'https://thumbnail.url')");
         jdbcTemplate.update(
-                "INSERT INTO reservation(name, theme_id, date, time_id) VALUES ('브라운', 1, '2026-05-08', 1)");
+                "INSERT INTO users(name, username, password, role) VALUES ('브라운', 'brown@test.com', 'hash', 'MEMBER')");
+        Long userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users ORDER BY id DESC LIMIT 1", Long.class);
+        jdbcTemplate.update(
+                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, 1, '2026-05-08', 1)", userId);
 
         RestAssured.given().log().all()
                 .when().delete("/admin/times/1")

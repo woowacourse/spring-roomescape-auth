@@ -147,9 +147,18 @@ class ThemeJdbcRepositoryTest {
                 "SELECT id FROM reservation_time ORDER BY id DESC LIMIT 1", Long.class);
     }
 
-    private void insertReservation(Long themeId, Long timeId, String date, String name) {
+    private void insertReservation(Long themeId, Long timeId, String date, String username) {
+        String email = username + "@test.com";
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
+                    username, email);
+        } catch (org.springframework.dao.DuplicateKeyException ignored) {
+        }
+        Long userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE username = ?", Long.class, email);
         jdbcTemplate.update(
-                "INSERT INTO reservation(name, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                name, themeId, date, timeId);
+                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
+                userId, themeId, date, timeId);
     }
 }

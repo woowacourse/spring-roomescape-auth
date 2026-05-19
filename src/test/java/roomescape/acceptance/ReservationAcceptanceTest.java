@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,8 +87,9 @@ class ReservationAcceptanceTest {
     void POST_reservations_예약을_생성한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
+        Long userId = insertUser("브라운");
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", userId,
                 "date", "2026-05-08",
                 "themeId", 1,
                 "timeId", 1);
@@ -107,8 +109,9 @@ class ReservationAcceptanceTest {
         insertTime(1L, "10:00");
         insertReservation("기존", 1L, "2026-05-08", 1L);
 
+        Long userId = insertUser("브라운");
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", userId,
                 "date", "2026-05-08",
                 "themeId", 1,
                 "timeId", 1);
@@ -127,8 +130,9 @@ class ReservationAcceptanceTest {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
 
+        Long userId = insertUser("브라운");
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", userId,
                 "date", "2026-05-06",
                 "themeId", 1,
                 "timeId", 1);
@@ -148,7 +152,7 @@ class ReservationAcceptanceTest {
         insertTime(1L, "10:00");
 
         String body = """
-                {"name":"브라운","date":"abc","themeId":1,"timeId":1}
+                {"userId":1,"date":"abc","themeId":1,"timeId":1}
                 """;
 
         RestAssured.given().log().all()
@@ -161,14 +165,14 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void POST_reservations_본문의_name이_누락되면_400과_메시지를_반환한다() {
+    void POST_reservations_본문의_userId가_누락되면_400과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
 
-        Map<String, Object> body = Map.of(
-                "date", "2026-05-08",
-                "themeId", 1,
-                "timeId", 1);
+        Map<String, Object> body = new HashMap<>();
+        body.put("date", "2026-05-08");
+        body.put("themeId", 1);
+        body.put("timeId", 1);
 
         RestAssured.given().log().all()
                 .contentType(ContentType.JSON)
@@ -176,12 +180,12 @@ class ReservationAcceptanceTest {
                 .when().post("/reservations")
                 .then().log().all()
                 .statusCode(400)
-                .body("message", equalTo("name은(는) 필수 입력값입니다."));
+                .body("message", equalTo("userId은(는) 필수 입력값입니다."));
     }
 
     @Test
     void POST_reservations_본문_JSON_문법_오류면_400과_메시지를_반환한다() {
-        String brokenBody = "{\"name\":\"브라";
+        String brokenBody = "{\"userId\":1";
 
         RestAssured.given().log().all()
                 .contentType(ContentType.JSON)
@@ -207,10 +211,10 @@ class ReservationAcceptanceTest {
         insertTheme(2L, "테마2");
         insertTime(1L, "10:00");
         insertTime(2L, "11:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
+        Long brownId = insertReservation("브라운", 1L, "2026-06-01", 1L);
 
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", brownId,
                 "date", "2026-06-02",
                 "themeId", 2,
                 "timeId", 2);
@@ -225,13 +229,14 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void PUT_reservations_id_이름이_일치하지_않으면_403과_메시지를_반환한다() {
+    void PUT_reservations_id_userId_불일치면_403과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-06-01", 1L);
+        Long otherId = insertUser("다른사람");
 
         Map<String, Object> body = Map.of(
-                "name", "다른사람",
+                "userId", otherId,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
@@ -249,10 +254,10 @@ class ReservationAcceptanceTest {
     void PUT_reservations_id_과거_예약을_변경하려_하면_422과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-01", 1L);
+        Long brownId = insertReservation("브라운", 1L, "2026-05-01", 1L);
 
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", brownId,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 1);
@@ -270,10 +275,10 @@ class ReservationAcceptanceTest {
     void PUT_reservations_id_새_일정이_과거이면_422과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
+        Long brownId = insertReservation("브라운", 1L, "2026-06-01", 1L);
 
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", brownId,
                 "date", "2026-05-01",
                 "themeId", 1,
                 "timeId", 1);
@@ -292,11 +297,11 @@ class ReservationAcceptanceTest {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertTime(2L, "11:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
+        Long brownId = insertReservation("브라운", 1L, "2026-06-01", 1L);
         insertReservation("다른사람", 1L, "2026-06-02", 2L);
 
         Map<String, Object> body = Map.of(
-                "name", "브라운",
+                "userId", brownId,
                 "date", "2026-06-02",
                 "themeId", 1,
                 "timeId", 2);
@@ -314,23 +319,24 @@ class ReservationAcceptanceTest {
     void DELETE_reservations_id_본인의_예약을_취소한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-08", 1L);
+        Long brownId = insertReservation("브라운", 1L, "2026-05-08", 1L);
 
         RestAssured.given().log().all()
-                .queryParam("name", "브라운")
+                .queryParam("userId", brownId)
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(200);
     }
 
     @Test
-    void DELETE_reservations_id_이름이_일치하지_않으면_403과_메시지를_반환한다() {
+    void DELETE_reservations_id_userId_불일치면_403과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-05-06", 1L);
+        Long otherId = insertUser("다른사람");
 
         RestAssured.given().log().all()
-                .queryParam("name", "다른사람")
+                .queryParam("userId", otherId)
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(403)
@@ -339,8 +345,10 @@ class ReservationAcceptanceTest {
 
     @Test
     void DELETE_reservations_id_없는_id면_404과_메시지를_반환한다() {
+        Long userId = insertUser("브라운");
+
         RestAssured.given().log().all()
-                .queryParam("name", "브라운")
+                .queryParam("userId", userId)
                 .when().delete("/reservations/9999")
                 .then().log().all()
                 .statusCode(404)
@@ -348,7 +356,7 @@ class ReservationAcceptanceTest {
     }
 
     @Test
-    void DELETE_reservations_id_name_파라미터가_누락되면_400과_메시지를_반환한다() {
+    void DELETE_reservations_id_userId_파라미터가_누락되면_400과_메시지를_반환한다() {
         insertTheme(1L, "테마");
         insertTime(1L, "10:00");
         insertReservation("브라운", 1L, "2026-05-06", 1L);
@@ -357,6 +365,18 @@ class ReservationAcceptanceTest {
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(400);
+    }
+
+    private Long insertUser(String name) {
+        String username = name + "@test.com";
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
+                    name, username);
+        } catch (org.springframework.dao.DuplicateKeyException ignored) {
+        }
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE username = ?", Long.class, username);
     }
 
     private void insertTheme(Long id, String name) {
@@ -369,9 +389,11 @@ class ReservationAcceptanceTest {
         jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (?, ?)", id, startAt);
     }
 
-    private void insertReservation(String name, Long themeId, String date, Long timeId) {
+    private Long insertReservation(String name, Long themeId, String date, Long timeId) {
+        Long userId = insertUser(name);
         jdbcTemplate.update(
-                "INSERT INTO reservation(name, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                name, themeId, date, timeId);
+                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
+                userId, themeId, date, timeId);
+        return userId;
     }
 }

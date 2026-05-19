@@ -7,9 +7,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import roomescape.domain.Password;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
+import roomescape.domain.Role;
 import roomescape.domain.Theme;
+import roomescape.domain.User;
 import roomescape.dto.reservationtime.CreateReservationTimeRequest;
 import roomescape.dto.reservationtime.ReservationTimeResponses;
 import roomescape.exception.ReservationTimeInUseException;
@@ -121,8 +124,9 @@ class ReservationTimeServiceTest {
     }
 
     private Reservation buildReservation(Long timeId, LocalTime startAt) {
+        User user = new User("u@test.com", Password.ofEncrypted("pw"), "브라운", Role.MEMBER).withId(1L);
         Theme theme = new Theme(1L, "공포", "무서움", "https://thumbnail.url");
         ReservationTime time = new ReservationTime(timeId, startAt);
-        return new Reservation(null, "브라운", theme, LocalDate.of(2026, 5, 8), time);
+        return new Reservation(null, user, theme, LocalDate.of(2026, 5, 8), time);
     }
 }

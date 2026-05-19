@@ -8,10 +8,13 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import roomescape.TestClockConfig;
+import roomescape.domain.Password;
 import roomescape.domain.PopularTheme;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
+import roomescape.domain.Role;
 import roomescape.domain.Theme;
+import roomescape.domain.User;
 import roomescape.dto.theme.CreateThemeRequest;
 import roomescape.dto.theme.ThemeReservationTimeResponse;
 import roomescape.dto.theme.ThemeResponses;
@@ -143,8 +146,9 @@ class ThemeServiceTest {
     }
 
     private Reservation buildReservation(String name, Long themeId, Long timeId, LocalDate date) {
+        User user = new User("u", Password.ofEncrypted("pw"), name, Role.MEMBER).withId(1L);
         Theme theme = themeRepository.findById(themeId).orElseThrow();
         ReservationTime time = reservationTimeRepository.findById(timeId).orElseThrow();
-        return new Reservation(null, name, theme, date, time);
+        return new Reservation(null, user, theme, date, time);
     }
 }

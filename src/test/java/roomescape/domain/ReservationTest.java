@@ -7,44 +7,41 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 import roomescape.exception.InvalidDomainException;
 
 class ReservationTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 5, 7, 12, 0);
+    private static final User USER = new User("u@test.com", Password.ofEncrypted("pw"), "브라운", Role.MEMBER)
+            .withId(1L);
     private static final Theme THEME = new Theme(1L, "테마", "설명", "https://thumbnail.url");
     private static final ReservationTime TIME = new ReservationTime(1L, LocalTime.of(12, 0));
     private static final LocalDate DATE = LocalDate.of(2026, 5, 8);
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "\t"})
-    void 예약자_이름이_비어있으면_예외(String name) {
-        assertThatThrownBy(() -> new Reservation(null, name, THEME, DATE, TIME))
+    @Test
+    void 예약자가_null이면_예외() {
+        assertThatThrownBy(() -> new Reservation(null, null, THEME, DATE, TIME))
                 .isInstanceOf(InvalidDomainException.class)
-                .hasMessage("예약자 이름은 비어있을 수 없습니다.");
+                .hasMessage("예약자는 필수입니다.");
     }
 
     @Test
     void 테마가_null이면_예외() {
-        assertThatThrownBy(() -> new Reservation(null, "브라운", null, DATE, TIME))
+        assertThatThrownBy(() -> new Reservation(null, USER, null, DATE, TIME))
                 .isInstanceOf(InvalidDomainException.class)
                 .hasMessage("테마는 필수입니다.");
     }
 
     @Test
     void 예약_날짜가_null이면_예외() {
-        assertThatThrownBy(() -> new Reservation(null, "브라운", THEME, null, TIME))
+        assertThatThrownBy(() -> new Reservation(null, USER, THEME, null, TIME))
                 .isInstanceOf(InvalidDomainException.class)
                 .hasMessage("예약 날짜는 필수입니다.");
     }
 
     @Test
     void 예약_시간이_null이면_예외() {
-        assertThatThrownBy(() -> new Reservation(null, "브라운", THEME, DATE, null))
+        assertThatThrownBy(() -> new Reservation(null, USER, THEME, DATE, null))
                 .isInstanceOf(InvalidDomainException.class)
                 .hasMessage("예약 시간은 필수입니다.");
     }
@@ -82,6 +79,6 @@ class ReservationTest {
     private Reservation build(LocalDate date, LocalTime time) {
         Theme theme = new Theme(1L, "테마", "설명", "https://thumbnail.url");
         ReservationTime reservationTime = new ReservationTime(1L, time);
-        return new Reservation(null, "브라운", theme, date, reservationTime);
+        return new Reservation(null, USER, theme, date, reservationTime);
     }
 }
