@@ -7,16 +7,18 @@ public class RoomescapeExceptionStatusMapper {
 
     private static final HttpStatus DEFAULT_STATUS = HttpStatus.INTERNAL_SERVER_ERROR;
 
-    private static final Map<Class<? extends RoomescapeBaseException>, HttpStatus> STATUS_BY_EXCEPTION = Map.of(
-            InvalidDomainException.class, HttpStatus.INTERNAL_SERVER_ERROR,
-            ResourceNotFoundException.class, HttpStatus.NOT_FOUND,
-            ReservationOwnerMismatchException.class, HttpStatus.FORBIDDEN,
-            DuplicateReservationException.class, HttpStatus.CONFLICT,
-            ReservationTimeInUseException.class, HttpStatus.CONFLICT,
-            PastDateTimeReservationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
-            PastReservationModificationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
-            DuplicateUsernameException.class, HttpStatus.CONFLICT,
-            InvalidLoginException.class, HttpStatus.UNAUTHORIZED
+    private static final Map<Class<? extends RoomescapeBaseException>, HttpStatus> STATUS_BY_EXCEPTION = Map.ofEntries(
+            Map.entry(InvalidDomainException.class, HttpStatus.INTERNAL_SERVER_ERROR),
+            Map.entry(ResourceNotFoundException.class, HttpStatus.NOT_FOUND),
+            Map.entry(ReservationOwnerMismatchException.class, HttpStatus.FORBIDDEN),
+            Map.entry(DuplicateReservationException.class, HttpStatus.CONFLICT),
+            Map.entry(ReservationTimeInUseException.class, HttpStatus.CONFLICT),
+            Map.entry(PastDateTimeReservationException.class, HttpStatus.UNPROCESSABLE_ENTITY),
+            Map.entry(PastReservationModificationException.class, HttpStatus.UNPROCESSABLE_ENTITY),
+            Map.entry(DuplicateUsernameException.class, HttpStatus.CONFLICT),
+            Map.entry(InvalidLoginException.class, HttpStatus.UNAUTHORIZED),
+            Map.entry(UnauthenticatedException.class, HttpStatus.UNAUTHORIZED),
+            Map.entry(UnauthorizedException.class, HttpStatus.FORBIDDEN)
     );
 
     public HttpStatus statusOf(RoomescapeBaseException exception) {

@@ -18,7 +18,6 @@ import roomescape.exception.ResourceNotFoundException;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
 import roomescape.repository.ThemeRepository;
-import roomescape.repository.UserRepository;
 
 @Service
 public class ReservationService {
@@ -26,16 +25,14 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ThemeRepository themeRepository;
     private final ReservationTimeRepository reservationTimeRepository;
-    private final UserRepository userRepository;
     private final TimeProvider timeProvider;
 
     public ReservationService(ReservationRepository reservationRepository, ThemeRepository themeRepository,
-                              ReservationTimeRepository reservationTimeRepository, UserRepository userRepository,
+                              ReservationTimeRepository reservationTimeRepository,
                               TimeProvider timeProvider) {
         this.reservationRepository = reservationRepository;
         this.themeRepository = themeRepository;
         this.reservationTimeRepository = reservationTimeRepository;
-        this.userRepository = userRepository;
         this.timeProvider = timeProvider;
     }
 
@@ -60,10 +57,13 @@ public class ReservationService {
                 .orElseThrow(() -> new ResourceNotFoundException("예약", id));
     }
 
+    public ReservationResponses getMyReservations(Long userId) {
+        List<Reservation> reservations = reservationRepository.findAllByUserId(userId);
+        return ReservationResponses.of(reservations, false);
+    }
+
     @Transactional
-    public Reservation createReservation(CreateReservationRequest request) {
-        User user = userRepository.findById(request.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("사용자", request.userId()));
+    public Reservation createReservation(User user, CreateReservationRequest request) {
         Theme theme = themeRepository.findById(request.themeId())
                 .orElseThrow(() -> new ResourceNotFoundException("테마", request.themeId()));
         ReservationTime reservationTime = reservationTimeRepository.findById(request.timeId())
@@ -78,10 +78,10 @@ public class ReservationService {
     }
 
     @Transactional
-    public Reservation updateOwnReservation(Long id, UpdateReservationRequest request) {
+    public Reservation updateOwnReservation(Long id, Long loginUserId, UpdateReservationRequest request) {
         Reservation existing = reservationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("예약", id));
-        validateReservationOwner(request.userId(), existing);
+        validateReservationOwner(loginUserId, existing);
         validateExistingNotInPast(existing);
 
         Theme theme = themeRepository.findById(request.themeId())

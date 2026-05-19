@@ -32,4 +32,10 @@ public class AuthService {
 
         return jwtProvider.createToken(username, user.getRole());
     }
+
+    public User findUserByToken(String token) {
+        String username = jwtProvider.getUsername(token);
+        return userRepository.findByUsername(username)
+                .orElseThrow(InvalidLoginException::new);
+    }
 }

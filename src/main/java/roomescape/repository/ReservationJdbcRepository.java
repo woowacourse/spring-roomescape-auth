@@ -94,6 +94,24 @@ public class ReservationJdbcRepository implements ReservationRepository {
     }
 
     @Override
+    public List<Reservation> findAllByUserId(Long userId) {
+        String sql = """
+                select r.id, r.date,
+                       u.id as u_id, u.username as u_username, u.password as u_password,
+                       u.name as u_name, u.role as u_role,
+                       t.id as time_id, t.start_at,
+                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
+                from reservation r
+                join users u on r.user_id = u.id
+                join reservation_time t on r.time_id = t.id
+                join theme th on r.theme_id = th.id
+                where u.id = ?
+                order by r.id
+                """;
+        return jdbcTemplate.query(sql, rowMapper, userId);
+    }
+
+    @Override
     public Optional<Reservation> findById(Long id) {
         String sql = """
                 select r.id, r.date,
