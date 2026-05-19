@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
@@ -50,8 +51,29 @@ public class ReservationService {
 
         validateDuplicateReservation(date, time, theme);
 
-        Reservation reservation = Reservation.create(reservationRequestDTO.name(),
-                date, time, theme);
+        Reservation reservation = Reservation.create(reservationRequestDTO.name(), date, time,
+                theme);
+        reservation.validateNotPastTime(LocalDateTime.now(clock));
+
+        Reservation savedReservation = reservationRepository.save(reservation);
+
+        return ReservationResponseDTO.from(savedReservation);
+    }
+
+    @Transactional
+    public ReservationResponseDTO addReservation(ReservationRequestDTO reservationRequestDTO,
+            Member member) {
+        ReservationTime time = reservationTimeRepository.findById(reservationRequestDTO.timeId())
+                .orElseThrow(() -> new RoomEscapeException(
+                        ReservationTimeErrorCode.RESERVATION_TIME_NOT_FOUND));
+        Theme theme = themeRepository.findById(reservationRequestDTO.themeId())
+                .orElseThrow(() -> new RoomEscapeException(ThemeErrorCode.THEME_NOT_FOUND));
+
+        LocalDate date = reservationRequestDTO.date();
+
+        validateDuplicateReservation(date, time, theme);
+
+        Reservation reservation = Reservation.create(member, date, time, theme);
         reservation.validateNotPastTime(LocalDateTime.now(clock));
 
         Reservation savedReservation = reservationRepository.save(reservation);
@@ -74,8 +96,32 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
+    public ReservationResponseDTO readReservationById(Long id, Member member) {
+        Reservation reservation = findOwnedReservation(id, member);
+        return ReservationResponseDTO.from(reservation);
+    }
+
+    private Reservation findOwnedReservation(Long id, Member member) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(
+                        () -> new RoomEscapeException(ReservationErrorCode.RESERVATION_NOT_FOUND));
+        if (!member.getId().equals(reservation.getMemberId())) {
+            throw new RoomEscapeException(ReservationErrorCode.RESERVATION_NOT_FOUND);
+        }
+        return reservation;
+    }
+
+    @Transactional(readOnly = true)
     public List<ReservationResponseDTO> findReservationsByName(String name) {
         return reservationRepository.findByName(name)
+                .stream()
+                .map(ReservationResponseDTO::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReservationResponseDTO> findReservationsByMember(Member member) {
+        return reservationRepository.findByMemberId(member.getId())
                 .stream()
                 .map(ReservationResponseDTO::from)
                 .toList();
@@ -92,6 +138,13 @@ public class ReservationService {
     public List<ReservedTimeResponseDTO> findReservedTimes(LocalDate targetDate,
             Long targetThemeId) {
         return reservationTimeRepository.findReservedTimes(targetDate, targetThemeId);
+    }
+
+    @Transactional
+    public ReservationResponseDTO updateReservation(Long id, ReservationUpdateRequest request,
+            Member member) {
+        findOwnedReservation(id, member);
+        return updateReservation(id, request);
     }
 
     @Transactional
@@ -117,6 +170,12 @@ public class ReservationService {
         if (LocalDateTime.of(date, time.getStartAt()).isBefore(now)) {
             throw new RoomEscapeException(ReservationErrorCode.RESERVATION_PAST_TIME);
         }
+    }
+
+    @Transactional
+    public void deleteReservation(Long id, Member member) {
+        findOwnedReservation(id, member);
+        deleteReservation(id);
     }
 
     @Transactional

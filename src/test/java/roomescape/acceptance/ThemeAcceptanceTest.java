@@ -3,6 +3,7 @@ package roomescape.acceptance;
 import static org.hamcrest.Matchers.is;
 
 import io.restassured.RestAssured;
+import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.http.ContentType;
 import java.util.HashMap;
 import java.util.Map;
@@ -24,6 +25,23 @@ public class ThemeAcceptanceTest {
     @BeforeEach
     void setUp() {
         RestAssured.port = port;
+        RestAssured.requestSpecification = null;
+        RestAssured.requestSpecification = new RequestSpecBuilder()
+                .addCookie("JSESSIONID", loginSessionId())
+                .build();
+    }
+
+    private String loginSessionId() {
+        return RestAssured.given().log().all()
+                .redirects().follow(false)
+                .contentType(ContentType.URLENC)
+                .formParam("memberId", "brown")
+                .formParam("password", "1234")
+                .when().post("/login")
+                .then().log().all()
+                .statusCode(302)
+                .extract()
+                .cookie("JSESSIONID");
     }
 
     @Test

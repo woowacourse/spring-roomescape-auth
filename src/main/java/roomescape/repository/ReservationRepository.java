@@ -17,6 +17,8 @@ public interface ReservationRepository {
 
     List<Reservation> findByName(String name);
 
+    List<Reservation> findByMemberId(Long memberId);
+
     Reservation update(Long id, LocalDate date, ReservationTime time);
 
     void delete(Long id);

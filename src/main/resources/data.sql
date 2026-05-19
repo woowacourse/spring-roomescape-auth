@@ -18,6 +18,12 @@ VALUES
 INSERT INTO reservation_time (start_at)
 VALUES ('10:00'), ('11:00'), ('12:00'), ('13:00'), ('14:00'), ('15:00');
 
+-- 3. 회원 데이터
+INSERT INTO member (name, member_id, password)
+VALUES ('브라운', 'brown', '1234'),
+       ('코코', 'coco', '1234'),
+       ('구구', 'gugu', '1234');
+
 -- 3. 예약 데이터 (2026-05-01 ~ 2026-05-07 기준 집계용)
 -- 랭킹을 위해 테마별로 예약 수를 다르게 설정했습니다.
 INSERT INTO reservation (name, date, time_id, theme_id)

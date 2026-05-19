@@ -241,9 +241,7 @@
 
   <section class="panel my-reservation-section" aria-labelledby="my-reservation-title">
     <h2 id="my-reservation-title">내 예약 조회</h2>
-    <label for="reservation-name">예약자 이름</label>
-    <input type="text" id="reservation-name" maxlength="20" autocomplete="name" placeholder="이름을 입력하세요">
-    <button id="search-reservation-btn" class="primary-btn">조회하기</button>
+    <button id="search-reservation-btn" class="primary-btn">내 예약 불러오기</button>
     <p id="reservation-message" class="message" role="status" aria-live="polite"></p>
     <div id="reservation-list" class="reservation-list"></div>
   </section>
@@ -253,7 +251,6 @@
   document.addEventListener('DOMContentLoaded', () => {
     const selector = document.getElementById('theme-selector');
     const popularList = document.getElementById('popular-list');
-    const reservationNameInput = document.getElementById('reservation-name');
     const searchReservationBtn = document.getElementById('search-reservation-btn');
     const reservationMessage = document.getElementById('reservation-message');
     const reservationList = document.getElementById('reservation-list');
@@ -281,11 +278,6 @@
     });
 
     searchReservationBtn.addEventListener('click', searchReservations);
-    reservationNameInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        searchReservations();
-      }
-    });
 
     function renderThemes(themes) {
       themes.forEach(theme => {
@@ -313,16 +305,10 @@
     }
 
     function searchReservations() {
-      const name = reservationNameInput.value.trim();
       clearReservationMessage();
       reservationList.innerHTML = '';
 
-      if (!name) {
-        showReservationMessage('예약자 이름을 입력해주세요.');
-        return;
-      }
-
-      fetchJson(`/api/reservations?name=${encodeURIComponent(name)}`)
+      fetchJson('/api/reservations')
       .then(renderReservations)
       .catch(error => showReservationMessage(toErrorMessage(error, '예약을 조회하지 못했습니다.')));
     }
@@ -515,6 +501,11 @@
 
       if (res.ok) {
         return data;
+      }
+
+      if (res.status === 401) {
+        window.location.href = '/login';
+        throw { message: '로그인이 필요합니다.' };
       }
 
       throw data || { message: '요청을 처리할 수 없습니다.' };

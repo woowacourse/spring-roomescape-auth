@@ -33,6 +33,10 @@ public class JdbcReservationRepository implements ReservationRepository {
 
     private static RowMapper<Reservation> getReservationRowMapper() {
         return (resultSet, rowNum) -> {
+            Long memberId = resultSet.getLong("member_id");
+            if (resultSet.wasNull()) {
+                memberId = null;
+            }
             ReservationTime time = ReservationTime.of(resultSet.getLong("reservation_time_id"),
                     LocalTime.parse(resultSet.getString("time_value")));
 
@@ -40,8 +44,9 @@ public class JdbcReservationRepository implements ReservationRepository {
                     resultSet.getString("reservation_theme_name"),
                     resultSet.getString("reservation_theme_description"),
                     resultSet.getString("reservation_theme_image_url"));
-            return Reservation.of(resultSet.getLong("reservation_id"), resultSet.getString("name"),
-                    resultSet.getDate("date").toLocalDate(), time, theme);
+            return Reservation.of(resultSet.getLong("reservation_id"), memberId,
+                    resultSet.getString("name"), resultSet.getDate("date").toLocalDate(), time,
+                    theme);
         };
     }
 
@@ -50,15 +55,15 @@ public class JdbcReservationRepository implements ReservationRepository {
         long generatedKey = simpleJdbcInsert.executeAndReturnKey(
                 new BeanPropertySqlParameterSource(reservation)).longValue();
 
-        return Reservation.of(generatedKey, reservation.getName(), reservation.getDate(),
-                reservation.getTime(), reservation.getTheme());
+        return Reservation.of(generatedKey, reservation.getMemberId(), reservation.getName(),
+                reservation.getDate(), reservation.getTime(), reservation.getTheme());
     }
 
     @Override
     public Optional<Reservation> findById(Long id) {
         String sql = """
                     select r.id as reservation_id,   
-                    r.name, r.date, 
+                    r.member_id, r.name, r.date, 
                     t.id as reservation_time_id,
                     t.start_at as time_value,
                     th.id as reservation_theme_id,
@@ -83,7 +88,7 @@ public class JdbcReservationRepository implements ReservationRepository {
     public List<Reservation> findAll() {
         String sql = """
                     select r.id as reservation_id,   
-                    r.name, r.date, 
+                    r.member_id, r.name, r.date, 
                     t.id as reservation_time_id,
                     t.start_at as time_value,
                     th.id as reservation_theme_id,
@@ -106,7 +111,7 @@ public class JdbcReservationRepository implements ReservationRepository {
     public List<Reservation> findByName(String name) {
         String sql = """
                     select r.id as reservation_id,   
-                    r.name, r.date, 
+                    r.member_id, r.name, r.date, 
                     t.id as reservation_time_id,
                     t.start_at as time_value,
                     th.id as reservation_theme_id,
@@ -122,6 +127,30 @@ public class JdbcReservationRepository implements ReservationRepository {
                 """;
 
         Map<String, Object> params = Map.of("name", name);
+
+        return jdbcTemplate.query(sql, params, getReservationRowMapper());
+    }
+
+    @Override
+    public List<Reservation> findByMemberId(Long memberId) {
+        String sql = """
+                    select r.id as reservation_id,
+                    r.member_id, r.name, r.date,
+                    t.id as reservation_time_id,
+                    t.start_at as time_value,
+                    th.id as reservation_theme_id,
+                    th.name as reservation_theme_name,
+                    th.description as reservation_theme_description,
+                    th.image_url as reservation_theme_image_url
+                    from reservation as r
+                    inner join reservation_time as t
+                    on r.time_id = t.id
+                    inner join theme as th
+                    on r.theme_id = th.id
+                    where r.member_id = :member_id
+                """;
+
+        Map<String, Object> params = Map.of("member_id", memberId);
 
         return jdbcTemplate.query(sql, params, getReservationRowMapper());
     }

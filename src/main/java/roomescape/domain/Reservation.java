@@ -10,32 +10,46 @@ public class Reservation {
 
     private static final long NAME_MAX_LENGTH = 20L;
     private final Long id;
+    private final Long memberId;
     private final String name;
     private final LocalDate date;
     private final ReservationTime time;
     private final Theme theme;
 
-    private Reservation(Long id, String name, LocalDate date, ReservationTime time, Theme theme) {
+    private Reservation(Long id, Long memberId, String name, LocalDate date, ReservationTime time,
+            Theme theme) {
         validateName(name);
         validateDate(date);
         validateTime(time);
         validateTheme(theme);
         this.id = id;
+        this.memberId = memberId;
         this.name = name;
         this.date = date;
         this.time = time;
         this.theme = theme;
     }
 
+    public static Reservation create(Member member, LocalDate date, ReservationTime time,
+            Theme theme) {
+        validateMember(member);
+        return new Reservation(null, member.getId(), member.getName(), date, time, theme);
+    }
+
     public static Reservation create(String name, LocalDate date, ReservationTime time,
             Theme theme) {
-        return new Reservation(null, name, date, time, theme);
+        return new Reservation(null, null, name, date, time, theme);
+    }
+
+    public static Reservation of(Long id, Long memberId, String name, LocalDate date,
+            ReservationTime time, Theme theme) {
+        validateId(id);
+        return new Reservation(id, memberId, name, date, time, theme);
     }
 
     public static Reservation of(Long id, String name, LocalDate date, ReservationTime time,
             Theme theme) {
-        validateId(id);
-        return new Reservation(id, name, date, time, theme);
+        return of(id, null, name, date, time, theme);
     }
 
     private static void validateId(Long id) {
@@ -49,6 +63,12 @@ public class Reservation {
 
     private static void validateName(String name) {
         if (name == null || name.isBlank() || name.length() > NAME_MAX_LENGTH) {
+            throw new RoomEscapeException(ReservationErrorCode.INVALID_NAME);
+        }
+    }
+
+    private static void validateMember(Member member) {
+        if (member == null || member.getId() == null) {
             throw new RoomEscapeException(ReservationErrorCode.INVALID_NAME);
         }
     }
@@ -81,6 +101,10 @@ public class Reservation {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getMemberId() {
+        return memberId;
     }
 
     public String getName() {
@@ -128,6 +152,7 @@ public class Reservation {
     public String toString() {
         return "Reservation{" +
                 "id=" + id +
+                ", memberId=" + memberId +
                 ", name='" + name + '\'' +
                 ", date=" + date +
                 ", time=" + time +

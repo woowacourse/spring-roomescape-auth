@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.is;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.builder.RequestSpecBuilder;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,41 @@ public class ReservationAcceptanceTest {
     @BeforeEach
     void setUp() {
         RestAssured.port = port;
+        RestAssured.requestSpecification = null;
+        RestAssured.requestSpecification = new RequestSpecBuilder()
+                .addCookie("JSESSIONID", loginSessionId())
+                .build();
+    }
+
+    private String loginSessionId() {
+        return RestAssured.given().log().all()
+                .redirects().follow(false)
+                .contentType(ContentType.URLENC)
+                .formParam("memberId", "brown")
+                .formParam("password", "1234")
+                .when().post("/login")
+                .then().log().all()
+                .statusCode(302)
+                .extract()
+                .cookie("JSESSIONID");
+    }
+
+    @Test
+    void 로그인하지_않으면_예약을_생성할_수_없다() {
+        RestAssured.requestSpecification = null;
+
+        Map<String, Object> reservation = new HashMap<>();
+        reservation.put("date", "2026-08-05");
+        reservation.put("timeId", 1);
+        reservation.put("themeId", 1);
+
+        RestAssured.given().log().all()
+                .contentType(ContentType.JSON)
+                .body(reservation)
+                .when().post("/api/reservations")
+                .then().log().all()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
     }
 
     @Test
