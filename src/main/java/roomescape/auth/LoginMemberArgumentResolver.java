@@ -29,11 +29,19 @@ public class LoginMemberArgumentResolver implements HandlerMethodArgumentResolve
     public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                   NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
         HttpServletRequest request = (HttpServletRequest) webRequest.getNativeRequest();
+        
+        LoginMember loginMember = (LoginMember) request.getAttribute("loginMember");
+        if (loginMember != null) {
+            return loginMember;
+        }
+
         String token = tokenExtractor.extract(request)
                 .orElseThrow(() -> new AuthenticationException("로그인이 필요합니다."));
-        if (!jwtTokenProvider.isValid(token)) {
+        
+        try {
+            return jwtTokenProvider.getLoginMember(token);
+        } catch (Exception e) {
             throw new AuthenticationException("유효하지 않은 인증 정보입니다.");
         }
-        return jwtTokenProvider.getLoginMember(token);
     }
 }

@@ -21,9 +21,13 @@ public class CheckLoginInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         String token = tokenExtractor.extract(request)
                 .orElseThrow(() -> new AuthenticationException("로그인이 필요합니다."));
-        if (!jwtTokenProvider.isValid(token)) {
+        
+        try {
+            LoginMember loginMember = jwtTokenProvider.getLoginMember(token);
+            request.setAttribute("loginMember", loginMember);
+            return true;
+        } catch (Exception e) {
             throw new AuthenticationException("유효하지 않은 인증 정보입니다.");
         }
-        return true;
     }
 }
