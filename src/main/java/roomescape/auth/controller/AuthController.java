@@ -14,7 +14,7 @@ import roomescape.member.domain.Member;
 @RestController
 public class AuthController {
 
-    private static final String LOGIN_MEMBER_KEY = "loginMember";
+    private static final String sessionKey = "sessionKey";
 
     private final AuthService authService;
 
@@ -26,7 +26,7 @@ public class AuthController {
     public ResponseEntity<Void> login(@Valid @RequestBody LoginRequest request,
                                       HttpSession session) {
         Member member = authService.login(request);
-        session.setAttribute(LOGIN_MEMBER_KEY, member);
+        session.setAttribute(sessionKey, member);
 
         return ResponseEntity.ok().build();
     }
