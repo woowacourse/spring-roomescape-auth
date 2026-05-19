@@ -1,3 +1,12 @@
+-- 회원 3명 (id 1~3) — 비밀번호는 학습용으로 평문 저장
+INSERT INTO member (name, email, password)
+VALUES ('어드민', 'admin@roomescape.com', 'password');
+INSERT INTO member (name, email, password)
+VALUES ('카프카', 'kafka@roomescape.com', 'password');
+INSERT INTO member (name, email, password)
+VALUES ('모아', 'moa@roomescape.com', 'password');
+
+
 -- 시간 슬롯 5개 (id 1~6)
 INSERT INTO reservation_time (start_at)
 VALUES ('10:00');

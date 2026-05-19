@@ -1,6 +1,15 @@
 drop table if exists reservation;
 drop table if exists reservation_time;
 drop table if exists theme;
+drop table if exists member;
+
+CREATE TABLE member (
+                        id       BIGINT       NOT NULL AUTO_INCREMENT,
+                        name     VARCHAR(30)  NOT NULL,
+                        email    VARCHAR(255) NOT NULL UNIQUE,
+                        password VARCHAR(255) NOT NULL,
+                        PRIMARY KEY (id)
+);
 
 CREATE TABLE reservation_time (
                                   id       BIGINT       NOT NULL AUTO_INCREMENT,
