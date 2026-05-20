@@ -1,22 +1,27 @@
 package roomescape.controller;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseBody;
+import roomescape.TokenProvider;
 import roomescape.domain.Member;
+import roomescape.dto.LoginRequest;
+import roomescape.dto.LoginResponse;
+import roomescape.exception.UnauthorizedException;
 import roomescape.service.MemberService;
-import roomescape.session.LoginSessionConst;
 
 @Controller
 public class LoginController {
 
     private final MemberService memberService;
+    private final TokenProvider tokenProvider;
 
-    public LoginController(MemberService memberService) {
+    public LoginController(MemberService memberService, TokenProvider tokenProvider) {
         this.memberService = memberService;
+        this.tokenProvider = tokenProvider;
     }
 
     @GetMapping("/login")
@@ -25,29 +30,22 @@ public class LoginController {
     }
 
     @PostMapping("/login")
-    public String login(@RequestParam String memberId, @RequestParam String password,
-            HttpServletRequest request) {
+    @ResponseBody
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
 
-        Member loginMember = memberService.login(memberId, password);
+        Member loginMember = memberService.login(request.memberId(), request.password());
 
         if (loginMember == null) {
-            return "loginForm";
+            throw new UnauthorizedException();
         }
 
-        HttpSession session = request.getSession();
-        session.setAttribute(LoginSessionConst.LOGIN_MEMBER_ID, loginMember.getMemberId());
-
-        return "redirect:/";
+        String accessToken = tokenProvider.createToken(loginMember.getMemberId());
+        return ResponseEntity.ok(new LoginResponse(accessToken));
     }
 
     @PostMapping("/logout")
-    public String logout(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-
-        if (session != null) {
-            session.invalidate();
-        }
-
-        return "redirect:/reservations";
+    @ResponseBody
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent().build();
     }
 }

@@ -22,5 +22,4 @@ public class ReservationTimeController {
     public ResponseEntity<List<ReservationTimeResponseDTO>> readReservationTime() {
         return ResponseEntity.ok(reservationTimeService.findAllReservationTime());
     }
-
 }
