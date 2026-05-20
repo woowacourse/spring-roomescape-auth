@@ -19,6 +19,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.JwtTokenProvider;
+import roomescape.member.repository.MemberRepository;
 import roomescape.theme.repository.ThemeRepository;
 
 @WebMvcTest(ThemeController.class)
@@ -41,6 +43,12 @@ class ThemeControllerTest {
 
     @MockitoBean
     private ThemeRepository themeRepository;
+
+    @MockitoBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private MemberRepository memberRepository;
 
     @Test
     void 테마_조회() throws Exception {

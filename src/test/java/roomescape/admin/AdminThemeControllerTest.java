@@ -17,8 +17,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.exception.ErrorReason;
 import roomescape.exception.RoomescapeException;
+import roomescape.member.repository.MemberRepository;
 import roomescape.theme.ThemeService;
 import roomescape.theme.dto.ThemeResponse;
 
@@ -33,6 +35,12 @@ class AdminThemeControllerTest {
 
     @MockitoBean
     private ThemeService themeService;
+
+    @MockitoBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private MemberRepository memberRepository;
 
     @Test
     void 테마_추가() throws Exception {

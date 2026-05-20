@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
@@ -16,6 +17,7 @@ class ReservationFlowTest {
 
     @Test
     void 예약_추가시_가능_시간_제외() {
+        String token = login("user1@test.com", "password1");
         int themeId = 2;
         String date = "2026-12-31";
 
@@ -28,12 +30,12 @@ class ReservationFlowTest {
                 .extract().jsonPath().getInt("size()");
 
         Map<String, Object> reservation = new HashMap<>();
-        reservation.put("userName", "동키");
         reservation.put("themeId", themeId);
         reservation.put("date", date);
         reservation.put("timeId", 1);
 
         RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(reservation)
                 .when().post("/api/reservations")
@@ -51,13 +53,14 @@ class ReservationFlowTest {
 
     @Test
     void 중복_예약_추가시_409() {
+        String token = login("user4@test.com", "password4");
         Map<String, Object> reservation = new HashMap<>();
-        reservation.put("userName", "매트");
         reservation.put("themeId", 1);
         reservation.put("date", "2026-12-30");
         reservation.put("timeId", 1);
 
         RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(reservation)
                 .when().post("/api/reservations")
@@ -65,6 +68,7 @@ class ReservationFlowTest {
                 .statusCode(201);
 
         RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(reservation)
                 .when().post("/api/reservations")
@@ -74,13 +78,14 @@ class ReservationFlowTest {
 
     @Test
     void 과거_시간_예약시_422() {
+        String token = login("user1@test.com", "password1");
         Map<String, Object> reservation = new HashMap<>();
-        reservation.put("userName", "동키");
         reservation.put("themeId", 1);
         reservation.put("date", "2024-01-01");
         reservation.put("timeId", 1);
 
         RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(reservation)
                 .when().post("/api/reservations")
@@ -90,13 +95,14 @@ class ReservationFlowTest {
 
     @Test
     void 취소한_슬롯_재예약_가능() {
+        String token = login("user1@test.com", "password1");
         Map<String, Object> reservation = new HashMap<>();
-        reservation.put("userName", "동키");
         reservation.put("themeId", 1);
         reservation.put("date", "2026-12-30");
         reservation.put("timeId", 1);
 
         int reservationId = RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(reservation)
                 .when().post("/api/reservations")
@@ -105,15 +111,29 @@ class ReservationFlowTest {
                 .extract().jsonPath().getInt("id");
 
         RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .when().delete("/api/reservations/" + reservationId)
                 .then().log().all()
                 .statusCode(204);
 
         RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(reservation)
                 .when().post("/api/reservations")
                 .then().log().all()
                 .statusCode(201);
+    }
+
+    private String login(String email, String password) {
+        Map<String, String> body = new HashMap<>();
+        body.put("email", email);
+        body.put("password", password);
+        return RestAssured.given()
+                .contentType(ContentType.JSON)
+                .body(body)
+                .when().post("/login")
+                .then().statusCode(200)
+                .extract().jsonPath().getString("accessToken");
     }
 }

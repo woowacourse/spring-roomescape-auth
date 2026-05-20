@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.JwtTokenProvider;
+import roomescape.member.repository.MemberRepository;
 
 @WebMvcTest(ReservationTimeController.class)
 class ReservationTimeControllerTest {
@@ -22,6 +24,12 @@ class ReservationTimeControllerTest {
 
     @MockitoBean
     private ReservationTimeService reservationTimeService;
+
+    @MockitoBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private MemberRepository memberRepository;
 
     @Test
     void 예약시간_조회() throws Exception {
