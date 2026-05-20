@@ -11,7 +11,7 @@ public record ReservationResponse(Long id, String userName, ThemeResponse theme,
     public static ReservationResponse from(Reservation reservation) {
         return new ReservationResponse(
                 reservation.getId(),
-                reservation.getUserName(),
+                reservation.getMember().getName(),
                 ThemeResponse.from(reservation.getTheme()),
                 reservation.getDate(),
                 ReservationTimeResponse.from(reservation.getTime())

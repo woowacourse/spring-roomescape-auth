@@ -8,6 +8,7 @@ public enum ErrorReason {
     RESERVATION_TIME_IN_USE("해당 시간에 이미 예약이 있습니다."),
     RESERVATION_NOT_OWNER("다른 이용자의 예약은 변경할 수 없습니다."),
     THEME_NOT_FOUND("테마를 찾을 수 없습니다."),
+    MEMBER_NOT_FOUND("회원을 찾을 수 없습니다."),
     PAST_RESERVATION("지난 시간의 예약은 변경할 수 없습니다.");
 
     private final String message;

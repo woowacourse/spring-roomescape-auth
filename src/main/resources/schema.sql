@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS member
     name     VARCHAR(50)  NOT NULL,
     role     VARCHAR(20)  NOT NULL,
     PRIMARY KEY (id)
-    );
+);
 
 CREATE TABLE IF NOT EXISTS reservation_time
 (
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS theme
 CREATE TABLE IF NOT EXISTS reservation
 (
     id         BIGINT       NOT NULL AUTO_INCREMENT,
-    user_name  VARCHAR(255) NOT NULL,
+    member_id  BIGINT       NOT NULL,
     theme_id   BIGINT       NOT NULL,
     date       DATE         NOT NULL,
     time_id    BIGINT       NOT NULL,
@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS reservation
         END
     ),
     PRIMARY KEY (id),
+    FOREIGN KEY (member_id) REFERENCES member (id),
     FOREIGN KEY (theme_id) REFERENCES theme (id),
     FOREIGN KEY (time_id) REFERENCES reservation_time (id),
     UNIQUE (active_key)

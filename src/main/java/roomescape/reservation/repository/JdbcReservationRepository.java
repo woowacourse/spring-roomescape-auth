@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import roomescape.member.Member;
 import roomescape.reservation.Reservation;
 import roomescape.theme.Theme;
 import roomescape.time.ReservationTime;
@@ -18,10 +19,27 @@ import roomescape.time.ReservationTime;
 @Repository
 public class JdbcReservationRepository implements ReservationRepository {
 
+    private static final String BASE_SELECT =
+            "SELECT r.id, r.date, r.deleted_at, " +
+                    "m.id as member_id, m.email as member_email, m.password as member_password, " +
+                    "m.name as member_name, m.role as member_role, " +
+                    "t.id as time_id, t.start_at, " +
+                    "c.id as theme_id, c.name as theme_name, c.description as theme_description, c.thumbnail as theme_thumbnail " +
+                    "FROM reservation r " +
+                    "INNER JOIN member m ON r.member_id = m.id " +
+                    "INNER JOIN reservation_time t ON r.time_id = t.id " +
+                    "INNER JOIN theme c ON r.theme_id = c.id ";
+
     private final JdbcTemplate jdbcTemplate;
     private final RowMapper<Reservation> reservationRowMapper = (resultSet, rowNum) -> new Reservation(
             resultSet.getLong("id"),
-            resultSet.getString("user_name"),
+            new Member(
+                    resultSet.getLong("member_id"),
+                    resultSet.getString("member_email"),
+                    resultSet.getString("member_password"),
+                    resultSet.getString("member_name"),
+                    resultSet.getString("member_role")
+            ),
             new Theme(
                     resultSet.getLong("theme_id"),
                     resultSet.getString("theme_name"),
@@ -42,11 +60,11 @@ public class JdbcReservationRepository implements ReservationRepository {
 
     @Override
     public Reservation save(Reservation reservation) {
-        String sql = "INSERT INTO reservation(user_name,theme_id, date, time_id, deleted_at) VALUES (?,?,?,?,?)";
+        String sql = "INSERT INTO reservation(member_id, theme_id, date, time_id, deleted_at) VALUES (?,?,?,?,?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
             PreparedStatement psmt = con.prepareStatement(sql, new String[]{"id"});
-            psmt.setString(1, reservation.getUserName());
+            psmt.setLong(1, reservation.getMember().getId());
             psmt.setLong(2, reservation.getTheme().getId());
             psmt.setObject(3, reservation.getDate());
             psmt.setLong(4, reservation.getTime().getId());
@@ -55,51 +73,32 @@ public class JdbcReservationRepository implements ReservationRepository {
         }, keyHolder);
 
         Long id = keyHolder.getKey().longValue();
-        return new Reservation(id, reservation.getUserName(), reservation.getTheme(), reservation.getDate(),
+        return new Reservation(id, reservation.getMember(), reservation.getTheme(), reservation.getDate(),
                 reservation.getTime(), reservation.getDeletedAt());
     }
 
     @Override
     public List<Reservation> findAll() {
-        String sql = "SELECT r.id, r.user_name, r.date, r.deleted_at, t.id as time_id, t.start_at, c.id as theme_id, " +
-                "c.name as theme_name, c.description as theme_description, c.thumbnail as theme_thumbnail " +
-                "FROM reservation r INNER JOIN reservation_time t ON r.time_id = t.id " +
-                "INNER JOIN theme c ON r.theme_id = c.id WHERE r.deleted_at IS NULL";
+        String sql = BASE_SELECT + "WHERE r.deleted_at IS NULL";
         return jdbcTemplate.query(sql, reservationRowMapper);
     }
 
     @Override
     public Optional<Reservation> findById(Long id) {
-        String sql = "SELECT r.id, r.user_name, r.date, r.deleted_at, t.id as time_id, t.start_at, c.id as theme_id, " +
-                "c.name as theme_name, c.description as theme_description, c.thumbnail as theme_thumbnail " +
-                "FROM reservation r " +
-                "INNER JOIN reservation_time t ON r.time_id = t.id INNER JOIN theme c ON r.theme_id = c.id " +
-                "WHERE r.id = ? AND r.deleted_at IS NULL";
+        String sql = BASE_SELECT + "WHERE r.id = ? AND r.deleted_at IS NULL";
         List<Reservation> reservations = jdbcTemplate.query(sql, reservationRowMapper, id);
         return reservations.stream().findFirst();
     }
 
     @Override
-    public List<Reservation> findByUserName(String userName) {
-        String sql = "SELECT r.id, r.user_name, r.date, r.deleted_at, t.id as time_id, t.start_at, c.id as theme_id, " +
-                "c.name as theme_name, c.description as theme_description, c.thumbnail as theme_thumbnail " +
-                "FROM reservation r " +
-                "INNER JOIN reservation_time t ON r.time_id = t.id INNER JOIN theme c ON r.theme_id = c.id " +
-                "WHERE r.user_name = ? AND r.deleted_at IS NULL";
-
-        List<Reservation> reservations = jdbcTemplate.query(sql, reservationRowMapper, userName);
-        return reservations;
+    public List<Reservation> findByMemberId(Long memberId) {
+        String sql = BASE_SELECT + "WHERE r.member_id = ? AND r.deleted_at IS NULL";
+        return jdbcTemplate.query(sql, reservationRowMapper, memberId);
     }
 
     @Override
     public List<Reservation> findByThemeAndDate(Long themeId, LocalDate date) {
-        String sql = "SELECT r.id, r.user_name, r.date, r.deleted_at, t.id as time_id, t.start_at, c.id as theme_id, " +
-                "c.name as theme_name, c.description as theme_description, c.thumbnail as theme_thumbnail " +
-                "FROM reservation r " +
-                "INNER JOIN reservation_time t ON r.time_id = t.id " +
-                "INNER JOIN theme c ON r.theme_id = c.id " +
-                "WHERE r.date = ? AND r.theme_id = ? AND r.deleted_at IS NULL";
-
+        String sql = BASE_SELECT + "WHERE r.date = ? AND r.theme_id = ? AND r.deleted_at IS NULL";
         return jdbcTemplate.query(sql, reservationRowMapper, date, themeId);
     }
 

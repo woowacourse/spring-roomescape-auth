@@ -58,4 +58,11 @@ public class JdbcMemberRepository implements MemberRepository {
         List<Member> member = jdbcTemplate.query(sql, memberRowMapper, email);
         return member.stream().findFirst();
     }
+
+    @Override
+    public Optional<Member> findByName(String name) {
+        String sql = "SELECT * FROM member WHERE name = ?";
+        List<Member> member = jdbcTemplate.query(sql, memberRowMapper, name);
+        return member.stream().findFirst();
+    }
 }

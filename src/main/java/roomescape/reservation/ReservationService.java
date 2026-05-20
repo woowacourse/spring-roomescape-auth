@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import roomescape.exception.ErrorReason;
 import roomescape.exception.RoomescapeException;
+import roomescape.member.Member;
+import roomescape.member.repository.MemberRepository;
 import roomescape.reservation.dto.ReservationRequest;
 import roomescape.reservation.dto.ReservationResponse;
 import roomescape.reservation.dto.ReservationUpdateRequest;
@@ -23,24 +25,29 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ReservationTimeRepository reservationTimeRepository;
     private final ThemeRepository themeRepository;
+    private final MemberRepository memberRepository;
     private final Clock clock;
 
     public ReservationService(ReservationRepository reservationRepository,
-                              ReservationTimeRepository reservationTimeRepository, ThemeRepository themeRepository,
+                              ReservationTimeRepository reservationTimeRepository,
+                              ThemeRepository themeRepository,
+                              MemberRepository memberRepository,
                               Clock clock) {
         this.reservationRepository = reservationRepository;
         this.reservationTimeRepository = reservationTimeRepository;
         this.themeRepository = themeRepository;
+        this.memberRepository = memberRepository;
         this.clock = clock;
     }
 
     @Transactional
     public ReservationResponse create(ReservationRequest reservationRequest) {
+        Member member = getMemberByName(reservationRequest.userName());
         ReservationTime reservationTime = getReservationTime(reservationRequest.timeId());
         Theme theme = getTheme(reservationRequest.themeId());
 
         Reservation reservation = new Reservation(
-                reservationRequest.userName(),
+                member,
                 theme,
                 reservationRequest.date(),
                 reservationTime,
@@ -62,7 +69,8 @@ public class ReservationService {
     @Transactional
     public ReservationResponse update(Long id, ReservationUpdateRequest reservationUpdateRequest) {
         Reservation reservation = getReservation(id);
-        reservation.checkOwner(reservationUpdateRequest.userName());
+        Member requester = getMemberByName(reservationUpdateRequest.userName());
+        reservation.checkOwner(requester.getId());
 
         ReservationTime reservationTime = getReservationTime(reservationUpdateRequest.timeId());
         Theme theme = getTheme(reservationUpdateRequest.themeId());
@@ -84,7 +92,8 @@ public class ReservationService {
     }
 
     public List<ReservationResponse> readByUserName(String userName) {
-        return reservationRepository.findByUserName(userName).stream()
+        Member member = getMemberByName(userName);
+        return reservationRepository.findByMemberId(member.getId()).stream()
                 .map(ReservationResponse::from)
                 .toList();
     }
@@ -124,5 +133,10 @@ public class ReservationService {
     private ReservationTime getReservationTime(Long timeId) {
         return reservationTimeRepository.findById(timeId)
                 .orElseThrow(() -> new RoomescapeException(ErrorReason.RESERVATION_TIME_NOT_FOUND));
+    }
+
+    private Member getMemberByName(String name) {
+        return memberRepository.findByName(name)
+                .orElseThrow(() -> new RoomescapeException(ErrorReason.MEMBER_NOT_FOUND));
     }
 }
