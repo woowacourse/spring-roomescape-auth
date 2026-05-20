@@ -1,3 +1,8 @@
+-- 회원
+INSERT INTO member (email, password, name, role) VALUES ('user1@test.com', 'password1','동키', 'USER');
+INSERT INTO member (email, password, name, role) VALUES ('user2@test.com', 'password2','브라운', 'USER');
+INSERT INTO member (email, password, name, role) VALUES ('admin@test.com', 'admin123','관리자', 'MANAGER');
+
 -- 예약 시간 (5개)
 INSERT INTO reservation_time (start_at)
 VALUES ('10:00');
