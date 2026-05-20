@@ -1,7 +1,8 @@
 package roomescape.member;
 
 public class Member {
-    private Long id;
+
+    private final Long id;
     private final String email;
     private final String password;
     private final String name;
@@ -9,13 +10,6 @@ public class Member {
 
     public Member(Long id, String email, String password, String name, String role) {
         this.id = id;
-        this.email = email;
-        this.password = password;
-        this.name = name;
-        this.role = role;
-    }
-
-    public Member(String email, String password, String name, String role) {
         this.email = email;
         this.password = password;
         this.name = name;
