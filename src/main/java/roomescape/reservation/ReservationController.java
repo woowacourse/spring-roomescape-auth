@@ -11,8 +11,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import roomescape.auth.LoginMember;
+import roomescape.member.Member;
 import roomescape.reservation.dto.ReservationRequest;
 import roomescape.reservation.dto.ReservationResponse;
 import roomescape.reservation.dto.ReservationUpdateRequest;
@@ -28,8 +29,9 @@ public class ReservationController {
     }
 
     @PostMapping
-    public ResponseEntity<ReservationResponse> create(@RequestBody @Valid ReservationRequest reservationRequest) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.create(reservationRequest));
+    public ResponseEntity<ReservationResponse> create(@LoginMember Member member,
+                                                      @RequestBody @Valid ReservationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.create(request, member));
     }
 
     @GetMapping
@@ -37,21 +39,20 @@ public class ReservationController {
         return ResponseEntity.ok().body(reservationService.read());
     }
 
-    @GetMapping(params = {"user_name"})
-    public ResponseEntity<List<ReservationResponse>> read(
-            @RequestParam("user_name") String userName
-    ) {
-        return ResponseEntity.ok().body(reservationService.readByUserName(userName));
+    @GetMapping("/me")
+    public ResponseEntity<List<ReservationResponse>> readMine(@LoginMember Member member) {
+        return ResponseEntity.ok().body(reservationService.readByMember(member));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        reservationService.delete(id);
+    public ResponseEntity<Void> delete(@LoginMember Member member, @PathVariable Long id) {
+        reservationService.delete(id, member);
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<ReservationResponse> update(@PathVariable Long id, @RequestBody @Valid ReservationUpdateRequest reservationUpdateRequest) {
-        return ResponseEntity.ok().body(reservationService.update(id, reservationUpdateRequest));
+    public ResponseEntity<ReservationResponse> update(@LoginMember Member member, @PathVariable Long id,
+                                                      @RequestBody @Valid ReservationUpdateRequest request) {
+        return ResponseEntity.ok().body(reservationService.update(id, request, member));
     }
 }

@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import roomescape.exception.ErrorReason;
 import roomescape.exception.RoomescapeException;
 import roomescape.member.Member;
-import roomescape.member.repository.MemberRepository;
 import roomescape.reservation.dto.ReservationRequest;
 import roomescape.reservation.dto.ReservationResponse;
 import roomescape.reservation.dto.ReservationUpdateRequest;
@@ -25,35 +24,31 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ReservationTimeRepository reservationTimeRepository;
     private final ThemeRepository themeRepository;
-    private final MemberRepository memberRepository;
     private final Clock clock;
 
     public ReservationService(ReservationRepository reservationRepository,
                               ReservationTimeRepository reservationTimeRepository,
                               ThemeRepository themeRepository,
-                              MemberRepository memberRepository,
                               Clock clock) {
         this.reservationRepository = reservationRepository;
         this.reservationTimeRepository = reservationTimeRepository;
         this.themeRepository = themeRepository;
-        this.memberRepository = memberRepository;
         this.clock = clock;
     }
 
     @Transactional
-    public ReservationResponse create(ReservationRequest reservationRequest) {
-        Member member = getMemberByName(reservationRequest.userName());
-        ReservationTime reservationTime = getReservationTime(reservationRequest.timeId());
-        Theme theme = getTheme(reservationRequest.themeId());
+    public ReservationResponse create(ReservationRequest request, Member member) {
+        ReservationTime reservationTime = getReservationTime(request.timeId());
+        Theme theme = getTheme(request.themeId());
 
         Reservation reservation = new Reservation(
                 member,
                 theme,
-                reservationRequest.date(),
+                request.date(),
                 reservationTime,
                 LocalDateTime.now(clock)
         );
-        if (reservationRepository.existsActiveByDateAndThemeAndTime(reservationRequest.date(), theme.getId(),
+        if (reservationRepository.existsActiveByDateAndThemeAndTime(request.date(), theme.getId(),
                 reservationTime.getId())) {
             throw new RoomescapeException(ErrorReason.RESERVATION_DUPLICATE);
         }
@@ -66,36 +61,35 @@ public class ReservationService {
                 .toList();
     }
 
+    public List<ReservationResponse> readByMember(Member member) {
+        return reservationRepository.findByMemberId(member.getId()).stream()
+                .map(ReservationResponse::from)
+                .toList();
+    }
+
     @Transactional
-    public ReservationResponse update(Long id, ReservationUpdateRequest reservationUpdateRequest) {
+    public ReservationResponse update(Long id, ReservationUpdateRequest request, Member member) {
         Reservation reservation = getReservation(id);
-        Member requester = getMemberByName(reservationUpdateRequest.userName());
-        reservation.checkOwner(requester.getId());
+        reservation.checkOwner(member.getId());
 
-        ReservationTime reservationTime = getReservationTime(reservationUpdateRequest.timeId());
-        Theme theme = getTheme(reservationUpdateRequest.themeId());
+        ReservationTime reservationTime = getReservationTime(request.timeId());
+        Theme theme = getTheme(request.themeId());
 
-        if (reservationRepository.existsActiveByDateAndThemeAndTimeExcludingId(reservationUpdateRequest.date(),
+        if (reservationRepository.existsActiveByDateAndThemeAndTimeExcludingId(request.date(),
                 theme.getId(),
                 reservationTime.getId(), id)) {
             throw new RoomescapeException(ErrorReason.RESERVATION_DUPLICATE);
         }
 
-        return changeAndRespond(reservationUpdateRequest, reservation, theme, reservationTime);
+        return changeAndRespond(request, reservation, theme, reservationTime);
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, Member member) {
         Reservation reservation = getReservation(id);
+        reservation.checkOwner(member.getId());
         Reservation canceled = reservation.cancel(LocalDateTime.now(clock));
         reservationRepository.update(canceled);
-    }
-
-    public List<ReservationResponse> readByUserName(String userName) {
-        Member member = getMemberByName(userName);
-        return reservationRepository.findByMemberId(member.getId()).stream()
-                .map(ReservationResponse::from)
-                .toList();
     }
 
     private ReservationResponse saveAndRespond(Reservation reservation) {
@@ -107,11 +101,11 @@ public class ReservationService {
         }
     }
 
-    private ReservationResponse changeAndRespond(ReservationUpdateRequest reservationUpdateRequest,
+    private ReservationResponse changeAndRespond(ReservationUpdateRequest request,
                                                  Reservation reservation, Theme theme,
                                                  ReservationTime reservationTime) {
         try {
-            Reservation updated = reservation.change(theme, reservationUpdateRequest.date(), reservationTime,
+            Reservation updated = reservation.change(theme, request.date(), reservationTime,
                     LocalDateTime.now(clock));
             reservationRepository.update(updated);
             return ReservationResponse.from(updated);
@@ -133,10 +127,5 @@ public class ReservationService {
     private ReservationTime getReservationTime(Long timeId) {
         return reservationTimeRepository.findById(timeId)
                 .orElseThrow(() -> new RoomescapeException(ErrorReason.RESERVATION_TIME_NOT_FOUND));
-    }
-
-    private Member getMemberByName(String name) {
-        return memberRepository.findByName(name)
-                .orElseThrow(() -> new RoomescapeException(ErrorReason.MEMBER_NOT_FOUND));
     }
 }
