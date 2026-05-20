@@ -51,8 +51,8 @@ public class Reservation {
         return theme;
     }
 
-    public void validateOwnedBy(Member member) {
-        if (!this.member.getId().equals(member.getId())) {
+    public void validateOwnedBy(Long memberId) {
+        if (!this.member.getId().equals(memberId)) {
             throw new BusinessException(ErrorCode.RESERVATION_FORBIDDEN);
         }
     }

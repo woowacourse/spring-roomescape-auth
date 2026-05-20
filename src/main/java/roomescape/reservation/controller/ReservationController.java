@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import roomescape.auth.LoginMember;
+import roomescape.auth.dto.LoginMemberInfo;
 import roomescape.member.domain.Member;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.dto.ReservationCreateRequest;
@@ -27,19 +28,16 @@ public class ReservationController {
     @PostMapping
     public ResponseEntity<ReservationResponse> createReservation(
             @Valid @RequestBody ReservationCreateRequest request,
-            @LoginMember Member loginMember) {
+            @LoginMember LoginMemberInfo loginMember) {
         Reservation reservation = reservationService.createReservation(
-                loginMember,
-                request.date(),
-                request.timeId(),
-                request.themeId());
+                loginMember, request.date(), request.timeId(), request.themeId());
         ReservationResponse response = ReservationResponse.from(reservation);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
     public ResponseEntity<List<ReservationResponse>> getMemberReservations(
-            @LoginMember Member loginMember) {
+            @LoginMember LoginMemberInfo loginMember) {
         List<Reservation> userReservation = reservationService.getMemberReservations(loginMember);
         List<ReservationResponse> response = userReservation.stream()
                 .map(ReservationResponse::from)
@@ -50,7 +48,7 @@ public class ReservationController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> cancelMemberReservation(
             @PathVariable("id") Long id,
-            @LoginMember Member loginMember) {
+            @LoginMember LoginMemberInfo loginMember) {
         reservationService.cancelMemberReservation(id, loginMember);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
@@ -59,7 +57,7 @@ public class ReservationController {
     public ResponseEntity<ReservationResponse> updateMemberReservation(
             @PathVariable("id") Long id,
             @Valid @RequestBody ReservationUpdateRequest request,
-            @LoginMember Member loginMember) {
+            @LoginMember LoginMemberInfo loginMember) {
         Reservation reservation = reservationService.updateMemberReservation(
                 id, loginMember, request.date(), request.timeId()
         );

@@ -2,9 +2,11 @@ package roomescape.reservation.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import roomescape.auth.dto.LoginMemberInfo;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
 import roomescape.member.domain.Member;
+import roomescape.member.repository.MemberRepository;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.repository.ReservationRepository;
 import roomescape.theme.domain.Theme;
@@ -23,11 +25,13 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ReservationTimeRepository reservationTimeRepository;
     private final ThemeRepository themeRepository;
+    private final MemberRepository memberRepository;
 
-    public ReservationService(ReservationRepository reservationRepository, ReservationTimeRepository reservationTimeRepository, ThemeRepository themeRepository) {
+    public ReservationService(ReservationRepository reservationRepository, ReservationTimeRepository reservationTimeRepository, ThemeRepository themeRepository, MemberRepository memberRepository) {
         this.reservationRepository = reservationRepository;
         this.reservationTimeRepository = reservationTimeRepository;
         this.themeRepository = themeRepository;
+        this.memberRepository = memberRepository;
     }
 
     public List<Reservation> getReservations() {
@@ -35,7 +39,9 @@ public class ReservationService {
     }
 
     @Transactional
-    public Reservation createReservation(Member member, LocalDate date, Long timeId, Long themeId) {
+    public Reservation createReservation(LoginMemberInfo loginMember, LocalDate date, Long timeId, Long themeId) {
+        Member member = memberRepository.findById(loginMember.id())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         ReservationTime time = reservationTimeRepository.findById(timeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_TIME_NOT_FOUND));
         Theme theme = themeRepository.findById(themeId)
@@ -57,29 +63,24 @@ public class ReservationService {
         reservationRepository.deleteById(id);
     }
 
-    public Reservation getReservation(Long id) {
-        return reservationRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-    }
-
-    public List<Reservation> getMemberReservations(Member member) {
-        return reservationRepository.findByMemberId(member.getId());
+    public List<Reservation> getMemberReservations(LoginMemberInfo loginMember) {
+        return reservationRepository.findByMemberId(loginMember.id());
     }
 
     @Transactional
-    public void cancelMemberReservation(Long id, Member member) {
+    public void cancelMemberReservation(Long id, LoginMemberInfo loginMember) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-        reservation.validateOwnedBy(member);
+        reservation.validateOwnedBy(loginMember.id());
         reservation.validateNotExpired(LocalDateTime.now());
         reservationRepository.deleteById(id);
     }
 
     @Transactional
-    public Reservation updateMemberReservation(Long id, Member member, LocalDate date, Long timeId) {
+    public Reservation updateMemberReservation(Long id, LoginMemberInfo loginMember, LocalDate date, Long timeId) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
-        reservation.validateOwnedBy(member);
+        reservation.validateOwnedBy(loginMember.id());
         reservation.validateNotExpired(LocalDateTime.now());
 
         ReservationTime newTime = reservationTimeRepository.findById(timeId)
