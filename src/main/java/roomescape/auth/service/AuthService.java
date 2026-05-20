@@ -1,6 +1,7 @@
 package roomescape.auth.service;
 
 import org.springframework.stereotype.Service;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.dto.LoginRequest;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
@@ -11,12 +12,14 @@ import roomescape.member.repository.MemberRepository;
 public class AuthService {
 
     private final MemberRepository memberRepository;
+    private final JwtTokenProvider jwtTokenProvider;
 
-    public AuthService(MemberRepository memberRepository) {
+    public AuthService(MemberRepository memberRepository, JwtTokenProvider jwtTokenProvider) {
         this.memberRepository = memberRepository;
+        this.jwtTokenProvider = jwtTokenProvider;
     }
 
-    public Member login(LoginRequest request) {
+    public String login(LoginRequest request) {
         Member member = memberRepository.findByEmail(request.email())
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED));
 
@@ -24,6 +27,6 @@ public class AuthService {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
 
-        return member;
+        return jwtTokenProvider.createToken(member);
     }
 }
