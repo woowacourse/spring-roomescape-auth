@@ -27,21 +27,23 @@ public class ReservationTimeAcceptanceTest {
         RestAssured.port = port;
         RestAssured.requestSpecification = null;
         RestAssured.requestSpecification = new RequestSpecBuilder()
-                .addCookie("JSESSIONID", loginSessionId())
+                .addHeader("Authorization", "Bearer " + loginAccessToken())
                 .build();
     }
 
-    private String loginSessionId() {
+    private String loginAccessToken() {
+        Map<String, String> loginRequest = new HashMap<>();
+        loginRequest.put("memberId", "brown");
+        loginRequest.put("password", "1234");
+
         return RestAssured.given().log().all()
-                .redirects().follow(false)
-                .contentType(ContentType.URLENC)
-                .formParam("memberId", "brown")
-                .formParam("password", "1234")
+                .contentType(ContentType.JSON)
+                .body(loginRequest)
                 .when().post("/login")
                 .then().log().all()
-                .statusCode(302)
+                .statusCode(200)
                 .extract()
-                .cookie("JSESSIONID");
+                .path("accessToken");
     }
 
     @Test

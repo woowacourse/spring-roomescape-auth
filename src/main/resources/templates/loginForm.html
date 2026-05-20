@@ -55,10 +55,17 @@
       background: #1f6feb;
       cursor: pointer;
     }
+
+    .message {
+      min-height: 22px;
+      margin: 14px 0 0;
+      color: #c9362c;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
-<form method="post" action="/login">
+<form id="login-form">
   <h1>로그인</h1>
 
   <label for="memberId">아이디</label>
@@ -68,6 +75,38 @@
   <input id="password" name="password" type="password" autocomplete="current-password" required>
 
   <button type="submit">로그인</button>
+  <p id="login-message" class="message" role="status" aria-live="polite"></p>
 </form>
+<script src="/js/auth.js"></script>
+<script>
+  document.getElementById('login-form').addEventListener('submit', event => {
+    event.preventDefault();
+
+    const memberId = document.getElementById('memberId').value.trim();
+    const password = document.getElementById('password').value;
+    const message = document.getElementById('login-message');
+
+    message.textContent = '';
+
+    fetch('/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberId, password })
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('아이디 또는 비밀번호가 올바르지 않습니다.');
+      }
+      return response.json();
+    })
+    .then(data => {
+      saveAccessToken(data.accessToken);
+      window.location.href = '/';
+    })
+    .catch(error => {
+      message.textContent = error.message;
+    });
+  });
+</script>
 </body>
 </html>

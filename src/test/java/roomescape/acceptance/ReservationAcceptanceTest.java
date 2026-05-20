@@ -4,8 +4,8 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 
 import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import io.restassured.builder.RequestSpecBuilder;
+import io.restassured.http.ContentType;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,21 +30,35 @@ public class ReservationAcceptanceTest {
         RestAssured.port = port;
         RestAssured.requestSpecification = null;
         RestAssured.requestSpecification = new RequestSpecBuilder()
-                .addCookie("JSESSIONID", loginSessionId())
+                .addHeader("Authorization", "Bearer " + loginAccessToken())
                 .build();
     }
 
-    private String loginSessionId() {
+    private String loginAccessToken() {
+        Map<String, String> loginRequest = new HashMap<>();
+        loginRequest.put("memberId", "brown");
+        loginRequest.put("password", "1234");
+
         return RestAssured.given().log().all()
-                .redirects().follow(false)
-                .contentType(ContentType.URLENC)
-                .formParam("memberId", "brown")
-                .formParam("password", "1234")
+                .contentType(ContentType.JSON)
+                .body(loginRequest)
                 .when().post("/login")
                 .then().log().all()
-                .statusCode(302)
+                .statusCode(200)
                 .extract()
-                .cookie("JSESSIONID");
+                .path("accessToken");
+    }
+
+    @Test
+    void 잘못된_토큰이면_예약을_조회할_수_없다() {
+        RestAssured.requestSpecification = null;
+
+        RestAssured.given().log().all()
+                .header("Authorization", "Bearer invalid-token")
+                .when().get("/api/reservations")
+                .then().log().all()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
     }
 
     @Test

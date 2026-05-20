@@ -41,6 +41,26 @@
       align-items: start;
     }
 
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      width: min(100%, 1180px);
+      margin: 0 auto 20px;
+    }
+
+    .page-header h1 {
+      margin-bottom: 0;
+    }
+
+    .logout-btn {
+      flex: 0 0 auto;
+      border-color: #e6b7b2;
+      color: var(--danger);
+      background: var(--surface);
+    }
+
     .panel {
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -218,6 +238,11 @@
         padding: 18px;
       }
 
+      .page-header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
       main, .edit-grid {
         grid-template-columns: 1fr;
       }
@@ -225,9 +250,13 @@
   </style>
 </head>
 <body>
+<header class="page-header">
+  <h1>방탈출 예약</h1>
+  <button id="logout-btn" class="logout-btn" type="button" hidden>로그아웃</button>
+</header>
 <main>
   <section class="panel" aria-labelledby="reservation-start-title">
-    <h1 id="reservation-start-title">방탈출 예약</h1>
+    <h2 id="reservation-start-title">예약 시작</h2>
     <label for="theme-selector">테마 선택</label>
     <select id="theme-selector">
       <option value="">테마를 선택하세요</option>
@@ -247,8 +276,11 @@
   </section>
 </main>
 
+<script src="/js/auth.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
+    bindLogoutButton();
+
     const selector = document.getElementById('theme-selector');
     const popularList = document.getElementById('popular-list');
     const searchReservationBtn = document.getElementById('search-reservation-btn');
@@ -308,7 +340,7 @@
       clearReservationMessage();
       reservationList.innerHTML = '';
 
-      fetchJson('/api/reservations')
+      authFetchJson('/api/reservations')
       .then(renderReservations)
       .catch(error => showReservationMessage(toErrorMessage(error, '예약을 조회하지 못했습니다.')));
     }
@@ -438,7 +470,7 @@
         return;
       }
 
-      fetch(`/api/reservations/${reservation.id}`, {
+      authFetch(`/api/reservations/${reservation.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date, timeId: Number(timeId) })
@@ -454,7 +486,7 @@
     function deleteReservation(id) {
       clearReservationMessage();
 
-      fetch(`/api/reservations/${id}`, { method: 'DELETE' })
+      authFetch(`/api/reservations/${id}`, { method: 'DELETE' })
       .then(handleResponse)
       .then(() => {
         showReservationMessage('예약을 취소했습니다.', true);
@@ -495,6 +527,10 @@
     return fetch(url).then(handleResponse);
   }
 
+  function authFetchJson(url, options = {}) {
+    return authFetch(url, options).then(handleResponse);
+  }
+
   function handleResponse(res) {
     return res.text().then(text => {
       const data = text ? JSON.parse(text) : null;
@@ -504,7 +540,7 @@
       }
 
       if (res.status === 401) {
-        window.location.href = '/login';
+        redirectToLogin();
         throw { message: '로그인이 필요합니다.' };
       }
 

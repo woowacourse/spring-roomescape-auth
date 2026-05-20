@@ -40,6 +40,28 @@
       align-items: start;
     }
 
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      width: min(100%, 980px);
+      margin: 0 auto 20px;
+    }
+
+    .logout-btn {
+      flex: 0 0 auto;
+      min-height: 42px;
+      padding: 10px 12px;
+      border: 1px solid #e6b7b2;
+      border-radius: 6px;
+      color: var(--danger);
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--surface);
+      cursor: pointer;
+    }
+
     .panel {
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -159,6 +181,11 @@
         padding: 18px;
       }
 
+      .page-header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
       main {
         grid-template-columns: 1fr;
       }
@@ -166,6 +193,10 @@
   </style>
 </head>
 <body>
+<header class="page-header">
+  <h1>예약하기</h1>
+  <button id="logout-btn" class="logout-btn" type="button" hidden>로그아웃</button>
+</header>
 <main>
   <section class="panel" aria-labelledby="theme-name">
     <h1 id="theme-name">테마 불러오는 중</h1>
@@ -189,11 +220,14 @@
   </section>
 </main>
 
+<script src="/js/auth.js"></script>
 <script>
   let selectedTimeId = null;
   let allTimes = [];
 
   document.addEventListener('DOMContentLoaded', () => {
+    bindLogoutButton();
+
     const params = new URLSearchParams(window.location.search);
     const themeId = params.get('themeId');
     const datePicker = document.getElementById('date-picker');
@@ -234,7 +268,7 @@
         return;
       }
 
-      fetch('/api/reservations', {
+      authFetch('/api/reservations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ themeId: Number(themeId), date, timeId: selectedTimeId })
@@ -347,7 +381,7 @@
       }
 
       if (res.status === 401) {
-        window.location.href = '/login';
+        redirectToLogin();
         throw { message: '로그인이 필요합니다.' };
       }
 

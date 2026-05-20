@@ -21,6 +21,7 @@ public class PopularThemeAcceptanceTest {
     @BeforeEach
     void setUp() {
         RestAssured.port = port;
+        RestAssured.requestSpecification = null;
     }
     
     @Test
