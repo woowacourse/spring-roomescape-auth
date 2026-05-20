@@ -48,13 +48,13 @@ class ReservationE2ETest {
                 "leser@test.com", "1234", "레서", "NORMAL");
     }
 
-    private String loginAndGetCookie(String email, String password) {
+    private String loginAndGetToken(String email, String password) {
         Map<String, Object> body = Map.of("email", email, "password", password);
         return RestAssured.given()
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/login")
-                .then().extract().cookie("JSESSIONID");
+                .then().extract().jsonPath().getString("accessToken");
     }
 
     // ===== POST /reservations =====
@@ -62,7 +62,7 @@ class ReservationE2ETest {
     @Test
     @DisplayName("POST /reservations - 로그인한 사용자가 예약을 생성하면 201과 예약 정보를 반환한다")
     void createReservation() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         Map<String, Object> body = new HashMap<>();
         body.put("date", tomorrow.toString());
@@ -70,7 +70,7 @@ class ReservationE2ETest {
         body.put("themeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -103,14 +103,14 @@ class ReservationE2ETest {
     @Test
     @DisplayName("POST /reservations - 존재하지 않는 시간 ID로 예약을 생성하면 404를 반환한다")
     void createReservation_invalidTimeId() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, Object> body = new HashMap<>();
         body.put("date", "2025-12-25");
         body.put("timeId", 999);
         body.put("themeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -121,14 +121,14 @@ class ReservationE2ETest {
     @Test
     @DisplayName("POST /reservations - 과거 일시로 예약 시 400 PAST_DATETIME을 반환한다")
     void createReservation_pastDateTime() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, Object> body = new HashMap<>();
         body.put("date", LocalDate.of(2020, 1, 1).toString());
         body.put("timeId", 1);
         body.put("themeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -143,7 +143,7 @@ class ReservationE2ETest {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("leser@test.com", "1234");
+        String token = loginAndGetToken("leser@test.com", "1234");
 
         Map<String, Object> body = new HashMap<>();
         body.put("date", tomorrow.toString());
@@ -151,7 +151,7 @@ class ReservationE2ETest {
         body.put("themeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -174,10 +174,10 @@ class ReservationE2ETest {
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 2L, tomorrow.plusDays(1).toString(), 1L, 1L);
 
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().get("/reservations")
                 .then().log().all()
                 .statusCode(200)
@@ -198,10 +198,10 @@ class ReservationE2ETest {
     @Test
     @DisplayName("GET /reservations - 예약이 없으면 빈 배열을 반환한다")
     void getMyReservations_empty() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().get("/reservations")
                 .then().log().all()
                 .statusCode(200)
@@ -216,10 +216,10 @@ class ReservationE2ETest {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(204);
@@ -232,10 +232,10 @@ class ReservationE2ETest {
     @Test
     @DisplayName("DELETE /reservations/{id} - 존재하지 않는 예약 취소 시 404을 반환한다")
     void cancelReservation_notFound() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().delete("/reservations/999")
                 .then().log().all()
                 .statusCode(404)
@@ -248,10 +248,10 @@ class ReservationE2ETest {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("leser@test.com", "1234");
+        String token = loginAndGetToken("leser@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(403)
@@ -263,10 +263,10 @@ class ReservationE2ETest {
     void cancelReservation_expired() {
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, LocalDate.now().minusDays(1).toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().delete("/reservations/1")
                 .then().log().all()
                 .statusCode(400)
@@ -294,13 +294,13 @@ class ReservationE2ETest {
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
 
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, Object> body = new HashMap<>();
         body.put("date", newDate.toString());
         body.put("timeId", 2);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/1")
@@ -314,13 +314,13 @@ class ReservationE2ETest {
     @Test
     @DisplayName("PATCH /reservations/{id} - 존재하지 않으면 404를 반환한다")
     void updateReservation_notFound() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, Object> body = new HashMap<>();
         body.put("date", LocalDate.now().plusDays(3).toString());
         body.put("timeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/999")
@@ -335,14 +335,14 @@ class ReservationE2ETest {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("leser@test.com", "1234");
+        String token = loginAndGetToken("leser@test.com", "1234");
 
         Map<String, Object> body = new HashMap<>();
         body.put("date", LocalDate.now().plusDays(3).toString());
         body.put("timeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/1")
@@ -356,14 +356,14 @@ class ReservationE2ETest {
     void updateReservation_expired() {
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, LocalDate.of(2020, 1, 1).toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         Map<String, Object> body = new HashMap<>();
         body.put("date", LocalDate.now().plusDays(3).toString());
         body.put("timeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/1")
@@ -378,14 +378,14 @@ class ReservationE2ETest {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         Map<String, Object> body = new HashMap<>();
         body.put("date", LocalDate.now().plusDays(3).toString());
         body.put("timeId", 999);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/1")
@@ -400,14 +400,14 @@ class ReservationE2ETest {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 1L, tomorrow.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         Map<String, Object> body = new HashMap<>();
         body.put("date", LocalDate.of(2020, 1, 1).toString());
         body.put("timeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/1")
@@ -425,14 +425,14 @@ class ReservationE2ETest {
                 1L, tomorrow.toString(), 1L, 1L);
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
                 2L, dayAfter.toString(), 1L, 1L);
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         Map<String, Object> body = new HashMap<>();
         body.put("date", dayAfter.toString());
         body.put("timeId", 1);
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().patch("/reservations/1")

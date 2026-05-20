@@ -40,13 +40,13 @@ class ReservationTimeE2ETest {
                 "asher@test.com", "1234", "어셔", "NORMAL");
     }
 
-    private String loginAndGetCookie(String email, String password) {
+    private String loginAndGetToken(String email, String password) {
         Map<String, Object> body = Map.of("email", email, "password", password);
         return RestAssured.given()
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/login")
-                .then().extract().cookie("JSESSIONID");
+                .then().extract().jsonPath().getString("accessToken");
     }
 
     @Test
@@ -67,12 +67,12 @@ class ReservationTimeE2ETest {
     @Test
     @DisplayName("POST /admin/times - 시간을 생성하면 200과 생성된 시간을 반환한다")
     void createTime() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, String> body = new HashMap<>();
         body.put("startAt", "10:00");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/times")
@@ -101,10 +101,10 @@ class ReservationTimeE2ETest {
     @DisplayName("DELETE /admin/times/{id} - 시간을 삭제하면 목록에서 제거된다")
     void deleteTime() {
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().delete("/admin/times/1")
                 .then().log().all()
                 .statusCode(204);

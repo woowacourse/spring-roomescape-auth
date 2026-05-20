@@ -1,12 +1,18 @@
 package roomescape.admin.controller;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.AuthenticationInterceptor;
+import roomescape.auth.AuthorizationExtractor;
+import roomescape.auth.JwtTokenProvider;
+import roomescape.auth.LoginMemberArgumentResolver;
+import roomescape.global.config.WebConfig;
 import roomescape.global.exception.ErrorCode;
 import roomescape.member.domain.Member;
 import roomescape.member.domain.Role;
@@ -28,10 +34,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminController.class)
+@Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class,
+        JwtTokenProvider.class, AuthorizationExtractor.class})
 class AdminControllerTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
     private ThemeService themeService;
@@ -42,13 +53,16 @@ class AdminControllerTest {
     @MockitoBean
     private ReservationService reservationService;
 
-    private static final String sessionKey = "sessionKey";
-    private final Member loginMember = new Member(1L, "관리자", "admin@test.com", "1234", Role.ADMIN);
+    private final Member loginAdmin = new Member(1L, "관리자", "admin@test.com", "1234", Role.ADMIN);
+    private String accessToken;
 
-    private MockHttpSession authenticatedSession() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute(sessionKey, loginMember);
-        return session;
+    @BeforeEach
+    void setUp() {
+        accessToken = jwtTokenProvider.createToken(loginAdmin);
+    }
+
+    private String bearerToken() {
+        return "Bearer " + accessToken;
     }
 
     @Test
@@ -58,7 +72,7 @@ class AdminControllerTest {
         when(reservationTimeService.createTime(any())).thenReturn(created);
 
         mockMvc.perform(post("/admin/times")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -72,7 +86,7 @@ class AdminControllerTest {
 
     @Test
     void 시간_삭제_요청을_받으면_PathVariable_id를_Service에_전달한다() throws Exception {
-        mockMvc.perform(delete("/admin/times/1").session(authenticatedSession()))
+        mockMvc.perform(delete("/admin/times/1").header("Authorization", bearerToken()))
                 .andExpect(status().isNoContent());
     }
 
@@ -82,7 +96,7 @@ class AdminControllerTest {
 
         when(themeService.createTheme(any(), any(), any())).thenReturn(created);
         mockMvc.perform(post("/admin/themes")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                   {
@@ -100,14 +114,14 @@ class AdminControllerTest {
 
     @Test
     void 테마_삭제_요청을_받으면_PathVariable_id를_Service에_전달한다() throws Exception {
-        mockMvc.perform(delete("/admin/themes/1").session(authenticatedSession()))
+        mockMvc.perform(delete("/admin/themes/1").header("Authorization", bearerToken()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void 테마요청DTO_테마명이_빈_문자열이면_400과_INVALID_INPUT_에러를_반환한다() throws Exception {
         mockMvc.perform(post("/admin/themes")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -125,7 +139,7 @@ class AdminControllerTest {
     @Test
     void 테마생성요청DTO_모든_필드가_동시에_잘못되면_모든_필드_에러가_담긴다() throws Exception {
         mockMvc.perform(post("/admin/themes")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -142,7 +156,7 @@ class AdminControllerTest {
     @Test
     void 예약시간생성요청DTO_시간이_빈값이면_INVALID_INPUT_에러를_반환한다() throws Exception {
         mockMvc.perform(post("/admin/times")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -171,7 +185,7 @@ class AdminControllerTest {
         );
         when(reservationService.getReservations()).thenReturn(reservations);
 
-        mockMvc.perform(get("/admin/reservations").session(authenticatedSession()))
+        mockMvc.perform(get("/admin/reservations").header("Authorization", bearerToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].id").value(1))

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.dto.LoginRequest;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
@@ -25,21 +26,24 @@ class AuthServiceTest {
     @Mock
     private MemberRepository memberRepository;
 
+    @Mock
+    private JwtTokenProvider jwtTokenProvider;
+
     @InjectMocks
     private AuthService authService;
 
     @Test
-    void 이메일과_비밀번호가_일치하면_회원_정보를_반환한다() {
+    void 이메일과_비밀번호가_일치하면_토큰을_반환한다() {
         // given
         Member member = new Member(1L, "어셔", "dleck28@gmail.com", "1234", Role.NORMAL);
         when(memberRepository.findByEmail(any())).thenReturn(Optional.of(member));
+        when(jwtTokenProvider.createToken(member)).thenReturn("generated.jwt.token");
 
         // when
-        Member result = authService.login(new LoginRequest("dleck28@gmail.com", "1234"));
+        String result = authService.login(new LoginRequest("dleck28@gmail.com", "1234"));
 
         // then
-        assertThat(result.getEmail()).isEqualTo("dleck28@gmail.com");
-        assertThat(result.getPassword()).isEqualTo("1234");
+        assertThat(result).isEqualTo("generated.jwt.token");
     }
 
     @Test

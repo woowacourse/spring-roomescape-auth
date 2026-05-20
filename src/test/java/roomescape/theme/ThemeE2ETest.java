@@ -45,13 +45,13 @@ class ThemeE2ETest {
                 "asher@test.com", "1234", "어셔", "NORMAL");
     }
 
-    private String loginAndGetCookie(String email, String password) {
+    private String loginAndGetToken(String email, String password) {
         Map<String, Object> body = Map.of("email", email, "password", password);
         return RestAssured.given()
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/login")
-                .then().extract().cookie("JSESSIONID");
+                .then().extract().jsonPath().getString("accessToken");
     }
 
     @Test
@@ -73,14 +73,14 @@ class ThemeE2ETest {
     @Test
     @DisplayName("POST /admin/themes - 테마를 생성하면 200과 생성된 테마를 반환한다")
     void createTheme() {
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, String> body = new HashMap<>();
         body.put("name", "공포");
         body.put("description", "무서움");
         body.put("thumbnail", "thumb.png");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/admin/themes")
@@ -114,10 +114,10 @@ class ThemeE2ETest {
     void deleteTheme() {
         jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
                 "공포", "무서움", "thumb.png");
-        String sessionId = loginAndGetCookie("asher@test.com", "1234");
+        String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
-                .cookie("JSESSIONID", sessionId)
+                .header("Authorization", "Bearer " + token)
                 .when().delete("/admin/themes/1")
                 .then().log().all()
                 .statusCode(204);

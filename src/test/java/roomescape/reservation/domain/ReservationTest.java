@@ -74,7 +74,7 @@ class ReservationTest {
         Reservation reservation = new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now(), time, theme);
 
         // when & then
-        assertThatCode(() -> reservation.validateOwnedBy(new Member(1L, "어셔", "email", "password", Role.NORMAL)))
+        assertThatCode(() -> reservation.validateOwnedBy(1L))
                 .doesNotThrowAnyException();
     }
 
@@ -86,7 +86,7 @@ class ReservationTest {
         Reservation reservation = new Reservation(1L, new Member(1L, "어셔", "email", "password", Role.NORMAL), LocalDate.now(), time, theme);
 
         // when & then
-        assertThatThrownBy(() -> reservation.validateOwnedBy(new Member(2L, "어셔", "email", "password", Role.NORMAL)))
+        assertThatThrownBy(() -> reservation.validateOwnedBy(2L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_FORBIDDEN);

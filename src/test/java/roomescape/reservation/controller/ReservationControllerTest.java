@@ -1,18 +1,19 @@
 package roomescape.reservation.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import roomescape.auth.AuthenticationInterceptor;
+import roomescape.auth.AuthorizationExtractor;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.LoginMemberArgumentResolver;
+import roomescape.auth.dto.LoginMemberInfo;
 import roomescape.global.config.WebConfig;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
@@ -31,14 +32,15 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ReservationController.class)
-@ExtendWith(MockitoExtension.class)
-@Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class})
+@Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class,
+        JwtTokenProvider.class, AuthorizationExtractor.class})
 class ReservationControllerTest {
 
     @Autowired
@@ -47,21 +49,29 @@ class ReservationControllerTest {
     @Autowired
     ObjectMapper objectMapper;
 
+    @Autowired
+    JwtTokenProvider jwtTokenProvider;
+
     @MockitoBean
     private ReservationService reservationService;
 
-    private static final String sessionKey = "sessionKey";
     private final Member loginMember = new Member(1L, "어셔", "test@test.com", "1234", Role.NORMAL);
+    private String accessToken;
 
-    private MockHttpSession authenticatedSession() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute(sessionKey, loginMember);
-        return session;
+    @BeforeEach
+    void setUp() {
+        accessToken = jwtTokenProvider.createToken(loginMember);
+    }
+
+    private String bearerToken() {
+        return "Bearer " + accessToken;
     }
 
     private String toJson(Object value) throws Exception {
         return objectMapper.writeValueAsString(value);
     }
+
+    // ===== 예약 생성 =====
 
     @Test
     void 로그인하지_않고_예약_생성_요청을_보내면_401과_UNAUTHORIZED를_반환한다() throws Exception {
@@ -85,7 +95,7 @@ class ReservationControllerTest {
         when(reservationService.createReservation(any(), any(), any(), any())).thenReturn(created);
 
         mockMvc.perform(post("/reservations")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isCreated())
@@ -105,7 +115,7 @@ class ReservationControllerTest {
                 .thenThrow(new BusinessException(ErrorCode.RESERVATION_DUPLICATE));
 
         mockMvc.perform(post("/reservations")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isConflict())
@@ -117,7 +127,7 @@ class ReservationControllerTest {
         ReservationCreateRequest request = new ReservationCreateRequest(null, 1L, 1L);
 
         mockMvc.perform(post("/reservations")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isBadRequest())
@@ -131,7 +141,7 @@ class ReservationControllerTest {
         ReservationCreateRequest request = new ReservationCreateRequest(null, null, null);
 
         mockMvc.perform(post("/reservations")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isBadRequest())
@@ -151,9 +161,9 @@ class ReservationControllerTest {
                         new ReservationTime(2L, LocalTime.of(20, 0)),
                         new Theme(2L, "추리방", "추리하는방입니다.", "image-url2"))
         );
-        when(reservationService.getMemberReservations(any(Member.class))).thenReturn(reservations);
+        when(reservationService.getMemberReservations(any(LoginMemberInfo.class))).thenReturn(reservations);
 
-        mockMvc.perform(get("/reservations").session(authenticatedSession()))
+        mockMvc.perform(get("/reservations").header("Authorization", bearerToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].member.name").value("어셔"))
@@ -172,10 +182,10 @@ class ReservationControllerTest {
 
     @Test
     void 본인_예약_취소_요청을_받으면_204를_반환한다() throws Exception {
-        mockMvc.perform(delete("/reservations/1").session(authenticatedSession()))
+        mockMvc.perform(delete("/reservations/1").header("Authorization", bearerToken()))
                 .andExpect(status().isNoContent());
 
-        verify(reservationService, times(1)).cancelMemberReservation(eq(1L), any(Member.class));
+        verify(reservationService, times(1)).cancelMemberReservation(eq(1L), any(LoginMemberInfo.class));
     }
 
     @Test
@@ -183,7 +193,7 @@ class ReservationControllerTest {
         doThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND))
                 .when(reservationService).cancelMemberReservation(any(), any());
 
-        mockMvc.perform(delete("/reservations/1").session(authenticatedSession()))
+        mockMvc.perform(delete("/reservations/1").header("Authorization", bearerToken()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.RESERVATION_NOT_FOUND.errorCode()));
     }
@@ -193,7 +203,7 @@ class ReservationControllerTest {
         doThrow(new BusinessException(ErrorCode.RESERVATION_FORBIDDEN))
                 .when(reservationService).cancelMemberReservation(any(), any());
 
-        mockMvc.perform(delete("/reservations/1").session(authenticatedSession()))
+        mockMvc.perform(delete("/reservations/1").header("Authorization", bearerToken()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.RESERVATION_FORBIDDEN.errorCode()));
     }
@@ -203,7 +213,7 @@ class ReservationControllerTest {
         doThrow(new BusinessException(ErrorCode.RESERVATION_EXPIRED))
                 .when(reservationService).cancelMemberReservation(any(), any());
 
-        mockMvc.perform(delete("/reservations/1").session(authenticatedSession()))
+        mockMvc.perform(delete("/reservations/1").header("Authorization", bearerToken()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.RESERVATION_EXPIRED.errorCode()));
     }
@@ -228,7 +238,7 @@ class ReservationControllerTest {
                 .thenReturn(updated);
 
         mockMvc.perform(patch("/reservations/1")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isOk())
@@ -246,7 +256,7 @@ class ReservationControllerTest {
                 .thenThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
 
         mockMvc.perform(patch("/reservations/999")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isNotFound())
@@ -261,7 +271,7 @@ class ReservationControllerTest {
                 .thenThrow(new BusinessException(ErrorCode.RESERVATION_FORBIDDEN));
 
         mockMvc.perform(patch("/reservations/1")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isForbidden())
@@ -276,7 +286,7 @@ class ReservationControllerTest {
                 .thenThrow(new BusinessException(ErrorCode.RESERVATION_EXPIRED));
 
         mockMvc.perform(patch("/reservations/1")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isBadRequest())
@@ -291,7 +301,7 @@ class ReservationControllerTest {
                 .thenThrow(new BusinessException(ErrorCode.RESERVATION_DUPLICATE));
 
         mockMvc.perform(patch("/reservations/1")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isConflict())
@@ -303,7 +313,7 @@ class ReservationControllerTest {
         ReservationUpdateRequest request = new ReservationUpdateRequest(null, 2L);
 
         mockMvc.perform(patch("/reservations/1")
-                        .session(authenticatedSession())
+                        .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isBadRequest())

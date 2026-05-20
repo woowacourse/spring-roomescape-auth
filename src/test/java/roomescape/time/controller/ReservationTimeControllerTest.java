@@ -1,12 +1,16 @@
 package roomescape.time.controller;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.AuthenticationInterceptor;
+import roomescape.auth.AuthorizationExtractor;
+import roomescape.auth.JwtTokenProvider;
+import roomescape.auth.LoginMemberArgumentResolver;
+import roomescape.global.config.WebConfig;
 import roomescape.time.domain.ReservationTime;
 import roomescape.time.service.ReservationTimeService;
 
@@ -19,7 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ReservationTimeController.class)
-@ExtendWith(MockitoExtension.class)
+@Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class,
+        JwtTokenProvider.class, AuthorizationExtractor.class})
 class ReservationTimeControllerTest {
 
     @Autowired
