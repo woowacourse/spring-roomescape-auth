@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Roomescape</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="app-header">
+    <a class="brand" href="#home">Roomescape</a>
+    <nav class="tabs" aria-label="주요 메뉴">
+        <a href="#home" data-route="home">홈</a>
+        <a href="#reservation" data-route="reservation">예약</a>
+        <a href="#mine" data-route="mine">내 예약</a>
+        <a href="#admin" data-route="admin">관리자</a>
+    </nav>
+    <button id="auth-button" class="auth-button" type="button">로그인</button>
+</header>
+
+<main class="container">
+    <section id="page-home" class="page" data-page="home">
+        <div class="page-title">
+            <h1>방탈출 예약</h1>
+            <p>테마를 둘러보고 원하는 날짜에 예약 가능한 시간을 확인하세요.</p>
+        </div>
+        <div class="metrics">
+            <article class="metric">
+                <span>테마</span>
+                <strong id="theme-count">0</strong>
+                <p>예약 가능한 테마</p>
+            </article>
+            <article class="metric">
+                <span>시간</span>
+                <strong id="time-count">0</strong>
+                <p>등록된 시간 슬롯</p>
+            </article>
+            <article class="metric">
+                <span>예약</span>
+                <strong id="reservation-count">0</strong>
+                <p>현재 등록된 예약</p>
+            </article>
+        </div>
+        <section class="panel">
+            <div class="section-head">
+                <h2>테마</h2>
+                <a class="button" href="#reservation">예약하기</a>
+            </div>
+            <div id="theme-cards" class="theme-grid"></div>
+        </section>
+        <section class="panel">
+            <div class="section-head">
+                <h2>인기 테마</h2>
+            </div>
+            <form id="popular-theme-form" class="toolbar compact popular-toolbar">
+                <label>
+                    최근 일수
+                    <input id="popular-recent-days" type="number" min="1" max="30" value="7" required>
+                </label>
+                <label>
+                    개수
+                    <input id="popular-limit" type="number" min="1" max="20" value="10" required>
+                </label>
+                <button type="submit">인기 테마 조회</button>
+            </form>
+            <p id="popular-theme-message" class="form-message is-empty" aria-live="polite"></p>
+            <div id="popular-theme-cards" class="theme-grid compact-grid">
+                <p class="empty inline">최근 7일 기준 인기 테마를 조회할 수 있습니다.</p>
+            </div>
+        </section>
+    </section>
+
+    <section id="page-reservation" class="page" data-page="reservation" hidden>
+        <div class="page-title">
+            <h1>예약</h1>
+            <p>날짜와 테마를 선택하면 예약 가능한 시간만 표시됩니다.</p>
+        </div>
+        <section class="panel">
+            <form id="availability-form" class="toolbar">
+                <label>
+                    날짜
+                    <input id="reservation-date" type="date" required>
+                </label>
+                <label>
+                    테마
+                    <select id="reservation-theme" required></select>
+                </label>
+                <button type="submit">가능 시간 조회</button>
+            </form>
+            <p id="availability-message" class="form-message is-empty" aria-live="polite"></p>
+        </section>
+        <section class="panel">
+            <div class="section-head">
+                <h2>예약 정보</h2>
+                <div id="reservation-condition" class="selection-summary">조회 조건 없음</div>
+            </div>
+            <div id="available-time-list" class="time-picker" aria-label="예약 가능한 시간">
+                <p class="empty inline">날짜와 테마를 선택한 뒤 가능 시간 조회를 눌러주세요.</p>
+            </div>
+            <form id="reservation-form" class="grid-form reservation-form">
+                <input id="selected-time" type="hidden" required>
+                <button type="submit">예약 생성</button>
+            </form>
+            <p id="reservation-message" class="form-message is-empty" aria-live="polite"></p>
+        </section>
+    </section>
+
+    <section id="page-mine" class="page" data-page="mine" hidden>
+        <div class="page-title">
+            <h1>내 예약</h1>
+            <p>로그인한 사용자의 예약을 확인하고 날짜와 시간을 변경할 수 있습니다.</p>
+        </div>
+        <section class="panel">
+            <form id="my-reservation-form" class="toolbar mine-toolbar">
+                <button type="submit">내 예약 조회</button>
+            </form>
+            <p id="my-reservation-message" class="form-message is-empty" aria-live="polite"></p>
+        </section>
+        <section class="panel">
+            <div class="section-head">
+                <h2>조회 결과</h2>
+                <button type="button" data-refresh="my-reservations">새로고침</button>
+            </div>
+            <div id="my-reservation-list" class="reservation-list">
+                <p class="empty inline">로그인하면 예약 내역이 표시됩니다.</p>
+            </div>
+        </section>
+    </section>
+
+    <section id="page-admin" class="page" data-page="admin" hidden>
+        <div class="page-title">
+            <h1>관리자</h1>
+            <p>예약, 테마, 시간 슬롯을 한 곳에서 관리합니다.</p>
+        </div>
+        <section class="panel">
+            <div class="section-head">
+                <h2>예약 목록</h2>
+                <button type="button" data-refresh="reservations">새로고침</button>
+            </div>
+            <p id="admin-reservation-message" class="form-message is-empty" aria-live="polite"></p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>이름</th>
+                        <th>날짜</th>
+                        <th>테마</th>
+                        <th>시간</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody id="reservation-rows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel admin-group">
+            <div class="section-head">
+                <h2>테마 관리</h2>
+                <button type="button" data-refresh="themes">새로고침</button>
+            </div>
+            <div class="admin-split">
+                <div class="admin-block">
+                    <h3>테마 추가</h3>
+                    <form id="theme-form" class="grid-form admin-form">
+                        <label>
+                            이름
+                            <input id="theme-name" type="text" required>
+                        </label>
+                        <label>
+                            썸네일 URL
+                            <input id="theme-thumbnail" type="text" required>
+                        </label>
+                        <label class="wide">
+                            설명
+                            <input id="theme-description" type="text" required>
+                        </label>
+                        <button type="submit">추가</button>
+                    </form>
+                    <p id="theme-message" class="form-message is-empty" aria-live="polite"></p>
+                </div>
+                <div class="admin-block">
+                    <h3>테마 목록</h3>
+                    <p id="theme-list-message" class="form-message is-empty" aria-live="polite"></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>이름</th>
+                                <th>설명</th>
+                                <th>소요</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody id="theme-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel admin-group">
+            <div class="section-head">
+                <h2>시간 관리</h2>
+                <button type="button" data-refresh="times">새로고침</button>
+            </div>
+            <div class="admin-split">
+                <div class="admin-block">
+                    <h3>시간 추가</h3>
+                    <form id="time-form" class="toolbar compact">
+                        <label>
+                            시
+                            <select id="time-hour" required></select>
+                        </label>
+                        <label>
+                            분
+                            <select id="time-minute" required></select>
+                        </label>
+                        <button type="submit">추가</button>
+                    </form>
+                    <p id="time-message" class="form-message is-empty" aria-live="polite"></p>
+                </div>
+                <div class="admin-block">
+                    <h3>시간 목록</h3>
+                    <p id="time-list-message" class="form-message is-empty" aria-live="polite"></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>시작 시간</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody id="time-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </section>
+</main>
+
+<div id="auth-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <section class="modal-panel">
+        <div class="section-head modal-head">
+            <h2 id="auth-modal-title">계정</h2>
+            <button id="auth-modal-close" class="icon-button" type="button" aria-label="닫기">닫기</button>
+        </div>
+        <div class="auth-forms">
+            <form id="login-form" class="auth-form">
+                <h3>로그인</h3>
+                <label>
+                    이름
+                    <input id="login-name" type="text" maxlength="10" autocomplete="username" required>
+                </label>
+                <label>
+                    비밀번호
+                    <input id="login-password" type="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit">로그인</button>
+            </form>
+            <form id="register-form" class="auth-form">
+                <h3>회원가입</h3>
+                <label>
+                    이름
+                    <input id="register-name" type="text" maxlength="10" autocomplete="username" required>
+                </label>
+                <label>
+                    비밀번호
+                    <input id="register-password" type="password" autocomplete="new-password" required>
+                </label>
+                <button type="submit">회원가입</button>
+            </form>
+        </div>
+        <p id="auth-message" class="form-message is-empty" aria-live="polite"></p>
+    </section>
+</div>
+
+<div id="reservation-toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
