@@ -37,6 +37,13 @@ public class JwtTokenProvider {
                 .compact();
     }
 
+    public Long parseFromAuthorizationHeader(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            throw new UnauthorizedException();
+        }
+        return parseMemberId(authorizationHeader.substring("Bearer ".length()));
+    }
+
     public Long parseMemberId(String token) {
         try {
             Claims claims = Jwts.parserBuilder()
