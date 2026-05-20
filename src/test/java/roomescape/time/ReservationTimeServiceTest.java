@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import roomescape.member.Member;
 import roomescape.reservation.Reservation;
 import roomescape.reservation.repository.ReservationRepository;
 import roomescape.theme.Theme;
@@ -34,6 +35,11 @@ class ReservationTimeServiceTest {
             Instant.parse("2026-01-01T12:00:00Z"),
             ZoneId.of("Asia/Seoul")
     );
+
+    private final Member donkey = new Member(1L, "user1@test.com", "password1", "동키", "USER");
+    private final Member graeh = new Member(2L, "user2@test.com", "password2", "그해", "USER");
+    private final Member aru = new Member(3L, "user3@test.com", "password3", "아루", "USER");
+    private final Member matt = new Member(4L, "user4@test.com", "password4", "매트", "USER");
 
     @BeforeEach
     void setUp() {
@@ -57,9 +63,9 @@ class ReservationTimeServiceTest {
 
         given(reservationRepository.findByThemeAndDate(themeId, date))
                 .willReturn(List.of(
-                        new Reservation(1L, "동키", theme, date, time1, null),
-                        new Reservation(2L, "그해", theme, date, time3, null),
-                        new Reservation(3L, "아루", theme, date, time5, null)
+                        new Reservation(1L, donkey, theme, date, time1, null),
+                        new Reservation(2L, graeh, theme, date, time3, null),
+                        new Reservation(3L, aru, theme, date, time5, null)
                 ));
 
         given(reservationTimeRepository.findAll())
@@ -89,11 +95,11 @@ class ReservationTimeServiceTest {
 
         given(reservationRepository.findByThemeAndDate(themeId, date))
                 .willReturn(List.of(
-                        new Reservation(1L, "동키", theme, date, time1, null),
-                        new Reservation(2L, "그해", theme, date, time2, null),
-                        new Reservation(3L, "아루", theme, date, time3, null),
-                        new Reservation(4L, "매트", theme, date, time4, null),
-                        new Reservation(5L, "동키", theme, date, time5, null)
+                        new Reservation(1L, donkey, theme, date, time1, null),
+                        new Reservation(2L, graeh, theme, date, time2, null),
+                        new Reservation(3L, aru, theme, date, time3, null),
+                        new Reservation(4L, matt, theme, date, time4, null),
+                        new Reservation(5L, donkey, theme, date, time5, null)
                 ));
 
         given(reservationTimeRepository.findAll())

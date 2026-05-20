@@ -18,10 +18,10 @@ class JdbcReservationRepositoryTest {
     private JdbcReservationRepository reservationRepository;
 
     @Test
-    void 사용자_이름으로_예약_목록_조회() {
-        String userName = "동키";
+    void 회원으로_예약_목록_조회() {
+        Long memberId = 1L;
 
-        List<Reservation> reservations = reservationRepository.findByUserName(userName);
+        List<Reservation> reservations = reservationRepository.findByMemberId(memberId);
 
         assertThat(reservations.size()).isEqualTo(5);
     }

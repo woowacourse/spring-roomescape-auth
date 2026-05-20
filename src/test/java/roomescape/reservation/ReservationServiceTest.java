@@ -17,6 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.exception.RoomescapeException;
+import roomescape.member.Member;
+import roomescape.member.repository.MemberRepository;
 import roomescape.reservation.dto.ReservationRequest;
 import roomescape.reservation.dto.ReservationResponse;
 import roomescape.reservation.repository.ReservationRepository;
@@ -37,6 +39,9 @@ class ReservationServiceTest {
     @Mock
     private ThemeRepository themeRepository;
 
+    @Mock
+    private MemberRepository memberRepository;
+
     private ReservationService reservationService;
 
     private final Clock fixedClock = Clock.fixed(
@@ -44,11 +49,13 @@ class ReservationServiceTest {
             ZoneId.of("Asia/Seoul")
     );
 
+    private final Member member = new Member(1L, "user1@test.com", "password1", "동키", "USER");
+
     @BeforeEach
     void setUp() {
         reservationService = new ReservationService(
                 reservationRepository, reservationTimeRepository,
-                themeRepository, fixedClock
+                themeRepository, memberRepository, fixedClock
         );
     }
 
@@ -59,10 +66,11 @@ class ReservationServiceTest {
         LocalDate date = LocalDate.of(2026, 12, 31);
         ReservationRequest request = new ReservationRequest("동키", 1L, date, 1L);
 
+        given(memberRepository.findByName("동키")).willReturn(Optional.of(member));
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(time));
         given(themeRepository.findById(1L)).willReturn(Optional.of(theme));
         given(reservationRepository.save(any()))
-                .willReturn(new Reservation(1L, "동키", theme, date, time, null));
+                .willReturn(new Reservation(1L, member, theme, date, time, null));
 
         ReservationResponse response = reservationService.create(request);
 
@@ -75,6 +83,7 @@ class ReservationServiceTest {
         ReservationRequest request = new ReservationRequest("동키", 1L,
                 LocalDate.of(2026, 12, 31), 1L);
 
+        given(memberRepository.findByName("동키")).willReturn(Optional.of(member));
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> reservationService.create(request))
@@ -87,6 +96,7 @@ class ReservationServiceTest {
         ReservationRequest request = new ReservationRequest("동키", 1L,
                 LocalDate.of(2026, 12, 31), 1L);
 
+        given(memberRepository.findByName("동키")).willReturn(Optional.of(member));
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(time));
         given(themeRepository.findById(1L)).willReturn(Optional.empty());
 
@@ -101,6 +111,7 @@ class ReservationServiceTest {
         LocalDate date = LocalDate.of(2026, 5, 10);
         ReservationRequest request = new ReservationRequest("동키", 1L, date, 1L);
 
+        given(memberRepository.findByName("동키")).willReturn(Optional.of(member));
         given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(time));
         given(themeRepository.findById(1L)).willReturn(Optional.of(theme));
         given(reservationRepository.existsActiveByDateAndThemeAndTime(date, 1L, 1L))
@@ -112,15 +123,14 @@ class ReservationServiceTest {
 
     @Test
     void 과거_시간_예약시_예외() {
-        ReservationTime time = new ReservationTime(1L, LocalTime.of(10,
-                0));
+        ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
         Theme theme = new Theme(1L, "공포의 방", "설명", "thumb.jpg");
         LocalDate pastDate = LocalDate.of(2025, 12, 31);
         ReservationRequest request = new ReservationRequest("동키", 1L,
                 pastDate, 1L);
 
-        given(reservationTimeRepository.findById(1L)).willReturn(Optional.
-                of(time));
+        given(memberRepository.findByName("동키")).willReturn(Optional.of(member));
+        given(reservationTimeRepository.findById(1L)).willReturn(Optional.of(time));
         given(themeRepository.findById(1L)).willReturn(Optional.of(theme));
         assertThatThrownBy(() -> reservationService.create(request))
                 .isInstanceOf(RoomescapeException.class);
