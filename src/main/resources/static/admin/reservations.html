@@ -43,15 +43,89 @@
             vertical-align: middle;
         }
 
-        nav a {
+        nav a, nav button {
             color: #94a3b8;
             text-decoration: none;
             margin-left: 1.5rem;
             font-size: 0.875rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
             transition: color 0.15s;
         }
-        nav a:hover { color: #f1f5f9; }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
         nav a.active { color: #f59e0b; font-weight: 700; }
+
+        .btn-edit {
+            background: transparent;
+            border: 1px solid #f59e0baa;
+            color: #fcd34d;
+            padding: 0.35rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-right: 0.4rem;
+            transition: all 0.15s;
+        }
+        .btn-edit:hover {
+            background: #f59e0b;
+            color: #0f172a;
+        }
+        .btn-primary {
+            background: #f59e0b;
+            color: #0f172a;
+            border: none;
+            border-radius: 8px;
+            padding: 0.6rem 1.2rem;
+            font-size: 0.875rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-primary:hover { background: #d97706; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .modal label {
+            display: block;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-bottom: 0.4rem;
+            font-weight: 600;
+        }
+        .modal input[type="date"] {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            color: #f1f5f9;
+            font-size: 0.95rem;
+            padding: 0.65rem 1rem;
+            width: 100%;
+            cursor: pointer;
+            outline: none;
+            margin-bottom: 1rem;
+        }
+        .time-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 0.4rem;
+            margin-bottom: 1.2rem;
+        }
+        .time-slot {
+            padding: 0.55rem 0.4rem;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #f1f5f9;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .time-slot:hover:not(.booked) { border-color: #f59e0b; }
+        .time-slot.selected { border-color: #f59e0b; background: #f59e0b22; color: #f59e0b; }
+        .time-slot.booked { opacity: 0.35; cursor: not-allowed; }
 
         main {
             max-width: 1100px;
@@ -194,14 +268,8 @@
 <body>
 
 <header>
-    <a href="/admin/index.html" class="logo">🔐 방탈출 <span class="admin-badge">ADMIN</span></a>
-    <nav>
-        <a href="/admin/index.html">홈</a>
-        <a href="/admin/reservations.html" class="active">예약</a>
-        <a href="/admin/themes.html">테마</a>
-        <a href="/admin/times.html">시간</a>
-        <a href="/">사용자 화면</a>
-    </nav>
+    <a href="/admin/index.html" class="logo">🔐 방탈출 <span class="admin-badge">MANAGER</span></a>
+    <nav id="user-nav"></nav>
 </header>
 
 <main>
@@ -242,8 +310,34 @@
     </div>
 </div>
 
+<div class="modal-backdrop" id="edit-modal">
+    <div class="modal">
+        <h3>예약 일시 변경</h3>
+        <p id="edit-modal-text"></p>
+
+        <label>새 날짜</label>
+        <input type="date" id="edit-date" />
+
+        <label>새 시간</label>
+        <div class="time-grid" id="edit-times">
+            <p class="state-msg" style="grid-column: 1 / -1; padding: 1rem;">날짜를 선택해주세요.</p>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn-secondary" id="edit-modal-close">닫기</button>
+            <button class="btn-primary" id="edit-modal-confirm" disabled>변경하기</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/auth.js"></script>
 <script>
+    if (!Auth.requireManager()) {
+        // requireManager 내부에서 리다이렉트
+    }
+
     let pendingId = null;
+    let editState = { reservation: null, date: null, timeId: null };
     const $ = (id) => document.getElementById(id);
 
     function showToast(type, text, ms = 3000) {
@@ -264,15 +358,31 @@
         }
     }
 
+    function renderNav() {
+        $('user-nav').innerHTML = `
+            <a href="/admin/index.html">홈</a>
+            <a href="/admin/reservations.html" class="active">예약</a>
+            <a href="/admin/themes.html">테마</a>
+            <a href="/admin/times.html">시간</a>
+            <a href="/">사용자 화면</a>
+            <button id="logout-btn">로그아웃</button>
+        `;
+        $('logout-btn').addEventListener('click', Auth.logout);
+    }
+
     async function load() {
         const tbody = $('tbody');
         tbody.innerHTML = '<tr><td colspan="6" class="state-msg">불러오는 중...</td></tr>';
         try {
-            const res = await fetch('/admin/reservations');
+            const res = await Auth.authFetch('/admin/reservations');
+            if (!res.ok) {
+                tbody.innerHTML = `<tr><td colspan="6" class="state-msg">${await parseError(res)}</td></tr>`;
+                return;
+            }
             const data = await res.json();
             $('count').textContent = `총 ${data.length}건`;
             if (data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="state-msg">예약 내역이 없습니다.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="state-msg">자기 매장 예약이 없습니다.</td></tr>';
                 return;
             }
             tbody.innerHTML = '';
@@ -286,12 +396,16 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td class="id">#${r.id}</td>
-            <td>${escapeHtml(r.name)}</td>
+            <td>${escapeHtml(r.member?.name ?? '-')}</td>
             <td class="theme">${escapeHtml(r.theme.name)}</td>
             <td>${escapeHtml(r.date)}</td>
             <td>${escapeHtml(r.time.startAt)}</td>
-            <td><button class="btn-delete">삭제</button></td>
+            <td>
+                <button class="btn-edit">변경</button>
+                <button class="btn-delete">삭제</button>
+            </td>
         `;
+        tr.querySelector('.btn-edit').addEventListener('click', () => openEditModal(r));
         tr.querySelector('.btn-delete').addEventListener('click', () => openModal(r));
         return tr;
     }
@@ -299,7 +413,7 @@
     function openModal(r) {
         pendingId = r.id;
         $('modal-text').innerHTML = `
-            <strong>#${r.id}</strong> · ${escapeHtml(r.name)}<br>
+            <strong>#${r.id}</strong> · ${escapeHtml(r.member?.name ?? '-')}<br>
             ${escapeHtml(r.theme.name)} · ${escapeHtml(r.date)} ${escapeHtml(r.time.startAt)}
         `;
         $('modal-confirm').disabled = false;
@@ -317,7 +431,7 @@
         btn.textContent = '삭제 중...';
         const id = pendingId;
         try {
-            const res = await fetch(`/admin/${id}`, { method: 'DELETE' });
+            const res = await Auth.authFetch(`/admin/reservations/${id}`, { method: 'DELETE' });
             if (!res.ok) {
                 showToast('error', await parseError(res));
                 closeModal();
@@ -334,12 +448,106 @@
         }
     }
 
+    function openEditModal(r) {
+        editState = { reservation: r, date: null, timeId: null };
+        $('edit-modal-text').innerHTML = `
+            <strong>${escapeHtml(r.theme.name)}</strong> · 현재 ${escapeHtml(r.date)} ${escapeHtml(r.time.startAt)}
+        `;
+        $('edit-date').value = '';
+        $('edit-date').min = new Date().toISOString().slice(0, 10);
+        $('edit-times').innerHTML = '<p class="state-msg" style="grid-column: 1 / -1; padding: 1rem;">날짜를 선택해주세요.</p>';
+        $('edit-modal-confirm').disabled = true;
+        $('edit-modal-confirm').textContent = '변경하기';
+        $('edit-modal').classList.add('show');
+    }
+    function closeEditModal() {
+        editState = { reservation: null, date: null, timeId: null };
+        $('edit-modal').classList.remove('show');
+    }
+
+    async function loadEditTimes() {
+        const date = $('edit-date').value;
+        const themeId = editState.reservation.theme.id;
+        const grid = $('edit-times');
+        editState.date = date;
+        editState.timeId = null;
+        $('edit-modal-confirm').disabled = true;
+        grid.innerHTML = '<p class="state-msg" style="grid-column: 1 / -1; padding: 1rem;">불러오는 중...</p>';
+
+        try {
+            const res = await fetch(`/themes/${themeId}/available-times?date=${date}`);
+            const times = await res.json();
+            grid.innerHTML = '';
+            if (!times.length) {
+                grid.innerHTML = '<p class="state-msg" style="grid-column: 1 / -1; padding: 1rem;">등록된 시간이 없습니다.</p>';
+                return;
+            }
+            times.forEach(t => {
+                const slot = document.createElement('div');
+                slot.className = 'time-slot' + (t.isAvailable ? '' : ' booked');
+                slot.textContent = t.startAt;
+                if (t.isAvailable) {
+                    slot.addEventListener('click', () => selectTime(slot, t));
+                }
+                grid.appendChild(slot);
+            });
+        } catch {
+            grid.innerHTML = '<p class="state-msg" style="grid-column: 1 / -1; padding: 1rem;">시간 조회 실패</p>';
+        }
+    }
+
+    function selectTime(el, t) {
+        document.querySelectorAll('.time-slot.selected').forEach(s => s.classList.remove('selected'));
+        el.classList.add('selected');
+        editState.timeId = t.id;
+        $('edit-modal-confirm').disabled = false;
+    }
+
+    async function confirmEdit() {
+        const { reservation, date, timeId } = editState;
+        if (!reservation || !date || !timeId) return;
+        const btn = $('edit-modal-confirm');
+        btn.disabled = true;
+        btn.textContent = '변경 중...';
+        try {
+            const res = await Auth.authFetch(
+                `/admin/reservations/${reservation.id}`,
+                {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date, timeId }),
+                }
+            );
+            if (!res.ok) {
+                showToast('error', await parseError(res));
+                btn.disabled = false;
+                btn.textContent = '변경하기';
+                return;
+            }
+            const updated = await res.json();
+            closeEditModal();
+            showToast('success', `#${updated.id} 예약 변경 완료 (${updated.date} ${updated.time.startAt})`, 4000);
+            await load();
+        } catch {
+            showToast('error', '변경에 실패했습니다.');
+            btn.disabled = false;
+            btn.textContent = '변경하기';
+        }
+    }
+
     $('modal-close').addEventListener('click', closeModal);
     $('modal-confirm').addEventListener('click', confirmDelete);
     $('modal').addEventListener('click', (e) => {
         if (e.target.id === 'modal') closeModal();
     });
+    $('edit-modal-close').addEventListener('click', closeEditModal);
+    $('edit-modal-confirm').addEventListener('click', confirmEdit);
+    $('edit-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'edit-modal') closeEditModal();
+    });
+    $('edit-date').addEventListener('change', loadEditTimes);
 
+    renderNav();
     load();
 </script>
 

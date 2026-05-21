@@ -34,15 +34,41 @@
             letter-spacing: -0.5px;
         }
 
-        nav a {
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        nav a, nav button {
             color: #94a3b8;
             text-decoration: none;
-            margin-left: 1.5rem;
             font-size: 0.875rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
             transition: color 0.15s;
         }
-        nav a:hover { color: #f1f5f9; }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
         nav a.primary { color: #f59e0b; font-weight: 700; }
+        .user-pill {
+            background: #0f172a;
+            border: 1px solid #475569;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+        }
+        .user-pill .role-admin {
+            background: #ef4444;
+            color: #0f172a;
+            font-size: 0.65rem;
+            font-weight: 800;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            margin-left: 0.4rem;
+            letter-spacing: 0.5px;
+        }
 
         main {
             max-width: 1100px;
@@ -156,10 +182,7 @@
 
 <header>
     <a href="/" class="logo">🔐 방탈출</a>
-    <nav>
-        <a href="/my-reservations.html" class="primary">내 예약</a>
-        <a href="/admin/index.html">관리자</a>
-    </nav>
+    <nav id="user-nav"></nav>
 </header>
 
 <main>
@@ -183,6 +206,7 @@
     </section>
 </main>
 
+<script src="/js/auth.js"></script>
 <script>
     function escapeHtml(s) {
         return String(s).replace(/[&<>"']/g, c => ({
@@ -190,7 +214,36 @@
         }[c]));
     }
 
+    function renderNav() {
+        const nav = document.getElementById('user-nav');
+        const user = Auth.currentUser();
+        if (!user) {
+            nav.innerHTML = `
+                <a href="/login.html">로그인</a>
+                <a href="/signup.html" class="primary">회원가입</a>
+            `;
+            return;
+        }
+        const adminLink = Auth.isManager()
+            ? `<a href="/admin/index.html">관리자</a>`
+            : '';
+        nav.innerHTML = `
+            <span class="user-pill">${escapeHtml(user.name)} ${Auth.isManager() ? '<span class="role-admin">관리자</span>' : ''}</span>
+            <a href="/my-reservations.html" class="primary">내 예약</a>
+            ${adminLink}
+            <button id="logout-btn">로그아웃</button>
+        `;
+        document.getElementById('logout-btn').addEventListener('click', Auth.logout);
+    }
+
     function goReservation(theme) {
+        if (!Auth.currentUser()) {
+            // 로그인 후 예약 페이지로 돌아오기
+            sessionStorage.setItem('selectedTheme', JSON.stringify(theme));
+            const back = encodeURIComponent('/reservation.html');
+            location.href = `/login.html?back=${back}`;
+            return;
+        }
         sessionStorage.setItem('selectedTheme', JSON.stringify(theme));
         location.href = '/reservation.html';
     }
@@ -229,6 +282,7 @@
         }
     }
 
+    renderNav();
     load('/themes/popular?days=7&limit=10', 'popular-list', true);
     load('/themes', 'theme-list', false);
 </script>

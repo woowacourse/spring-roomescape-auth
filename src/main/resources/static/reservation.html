@@ -33,16 +33,29 @@
             text-decoration: none;
         }
 
-        .btn-back {
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        nav a, nav button {
             color: #94a3b8;
             text-decoration: none;
             font-size: 0.875rem;
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-            transition: color 0.15s;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
         }
-        .btn-back:hover { color: #f1f5f9; }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
+        .user-pill {
+            background: #0f172a;
+            border: 1px solid #475569;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+        }
 
         main {
             max-width: 720px;
@@ -50,7 +63,6 @@
             padding: 3rem 2rem;
         }
 
-        /* ── 선택된 테마 패널 ── */
         .theme-panel {
             background: #1e293b;
             border: 1px solid #334155;
@@ -85,7 +97,6 @@
             line-height: 1.55;
         }
 
-        /* ── 단계 카드 ── */
         .step-card {
             background: #1e293b;
             border: 1px solid #334155;
@@ -132,7 +143,6 @@
         .step-card.active .step-content,
         .step-card.done .step-content { display: block; }
 
-        /* ── 날짜 입력 ── */
         input[type="date"] {
             background: #0f172a;
             border: 1px solid #475569;
@@ -148,7 +158,6 @@
         }
         input[type="date"]:focus { border-color: #f59e0b; }
 
-        /* ── 시간 슬롯 ── */
         .time-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
@@ -170,7 +179,6 @@
         }
         .time-slot:hover:not(.booked) { border-color: #f59e0b; background: #1e293b; }
         .time-slot.selected { border-color: #f59e0b; background: #f59e0b22; color: #f59e0b; }
-
         .time-slot.booked {
             opacity: 0.35;
             cursor: not-allowed;
@@ -192,23 +200,17 @@
             padding: 1rem 0;
         }
 
-        /* ── 이름 입력 ── */
-        input[type="text"] {
+        .reserver-info {
             background: #0f172a;
-            border: 1px solid #475569;
-            border-radius: 8px;
-            color: #f1f5f9;
-            font-size: 1rem;
-            padding: 0.7rem 1rem;
-            width: 100%;
-            max-width: 320px;
-            outline: none;
-            transition: border-color 0.15s;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            color: #cbd5e1;
         }
-        input[type="text"]::placeholder { color: #475569; }
-        input[type="text"]:focus { border-color: #f59e0b; }
+        .reserver-info strong { color: #f59e0b; }
 
-        /* ── 예약하기 버튼 ── */
         .btn-submit {
             margin-top: 0.5rem;
             width: 100%;
@@ -225,7 +227,6 @@
         .btn-submit:hover { background: #d97706; }
         .btn-submit:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
 
-        /* ── 완료 화면 ── */
         .success-box {
             text-align: center;
             padding: 3rem 1rem;
@@ -243,7 +244,6 @@
             text-decoration: none;
         }
 
-        /* ── 에러 메시지 ── */
         .error-msg {
             margin-top: 0.75rem;
             color: #f87171;
@@ -255,14 +255,12 @@
 
 <header>
     <a href="/" class="logo">🔐 방탈출</a>
-    <a href="/" class="btn-back">← 테마 목록으로</a>
+    <nav id="user-nav"></nav>
 </header>
 
 <main id="main">
-    <!-- 선택된 테마 -->
     <div class="theme-panel" id="theme-panel"></div>
 
-    <!-- Step 1: 날짜 -->
     <div class="step-card active" id="step-date">
         <div class="step-header">
             <div class="step-num">1</div>
@@ -273,7 +271,6 @@
         </div>
     </div>
 
-    <!-- Step 2: 시간 -->
     <div class="step-card" id="step-time">
         <div class="step-header">
             <div class="step-num">2</div>
@@ -286,22 +283,46 @@
         </div>
     </div>
 
-    <!-- Step 3: 이름 + 예약 -->
-    <div class="step-card" id="step-name">
+    <div class="step-card" id="step-submit">
         <div class="step-header">
             <div class="step-num">3</div>
-            <div class="step-title">예약자 이름</div>
+            <div class="step-title">예약 확인</div>
         </div>
         <div class="step-content">
-            <input type="text" id="name-input" placeholder="이름을 입력하세요" maxlength="20">
+            <div class="reserver-info" id="reserver-info"></div>
             <button class="btn-submit" id="submit-btn" disabled>예약하기</button>
             <p class="error-msg" id="error-msg" style="display:none"></p>
         </div>
     </div>
 </main>
 
+<script src="/js/auth.js"></script>
 <script>
-    /* ── 상태 ── */
+    // 로그인 필수
+    if (!Auth.requireLogin()) {
+        // requireLogin 내부에서 리다이렉트
+    }
+
+    const $ = (id) => document.getElementById(id);
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function renderNav() {
+        const user = Auth.currentUser();
+        const adminLink = Auth.isManager() ? `<a href="/admin/index.html">관리자</a>` : '';
+        $('user-nav').innerHTML = `
+            <span class="user-pill">${escapeHtml(user.name)}</span>
+            <a href="/my-reservations.html">내 예약</a>
+            ${adminLink}
+            <a href="/">← 테마 목록</a>
+            <button id="logout-btn">로그아웃</button>
+        `;
+        $('logout-btn').addEventListener('click', Auth.logout);
+    }
+
     const state = {
         theme: null,
         date: null,
@@ -309,7 +330,6 @@
         timeName: null,
     };
 
-    /* ── 테마 로드 (sessionStorage) ── */
     function initTheme() {
         const raw = sessionStorage.getItem('selectedTheme');
         if (!raw) { location.href = '/'; return; }
@@ -317,31 +337,33 @@
         state.theme = JSON.parse(raw);
         const { name, description } = state.theme;
 
-        document.getElementById('theme-panel').innerHTML = `
+        $('theme-panel').innerHTML = `
             <div class="theme-panel-body">
                 <div class="theme-label">선택한 테마</div>
-                <div class="theme-name">${name}</div>
-                <div class="theme-desc">${description}</div>
+                <div class="theme-name">${escapeHtml(name)}</div>
+                <div class="theme-desc">${escapeHtml(description)}</div>
             </div>
         `;
+
+        const user = Auth.currentUser();
+        $('reserver-info').innerHTML = `예약자: <strong>${escapeHtml(user.name)}</strong>`;
     }
 
-    /* ── 날짜 선택 → 시간 조회 ── */
-    document.getElementById('date-input').addEventListener('change', async (e) => {
+    $('date-input').addEventListener('change', async (e) => {
         state.date = e.target.value;
         state.timeId = null;
         state.timeName = null;
 
         setStep('time', 'active');
-        setStep('name', '');
+        setStep('submit', '');
+        $('submit-btn').disabled = true;
 
-        const grid = document.getElementById('time-grid');
+        const grid = $('time-grid');
         grid.innerHTML = '<p class="state-msg">불러오는 중...</p>';
 
         try {
-            const times = await fetch(
-                `/themes/${state.theme.id}/available-times?date=${state.date}`
-            ).then(r => r.json());
+            const res = await fetch(`/themes/${state.theme.id}/available-times?date=${state.date}`);
+            const times = await res.json();
 
             grid.innerHTML = '';
             if (!times.length) {
@@ -370,75 +392,76 @@
         state.timeId = t.id;
         state.timeName = t.startAt;
         setStep('time', 'done');
-        setStep('name', 'active');
-        document.getElementById('name-input').focus();
+        setStep('submit', 'active');
+        $('submit-btn').disabled = false;
     }
 
-    /* ── 이름 입력 → 예약 버튼 활성화 ── */
-    document.getElementById('name-input').addEventListener('input', (e) => {
-        document.getElementById('submit-btn').disabled = !e.target.value.trim();
-    });
-
-    /* ── 예약하기 ── */
-    document.getElementById('submit-btn').addEventListener('click', async () => {
-        const name = document.getElementById('name-input').value.trim();
-        const btn = document.getElementById('submit-btn');
-        const errEl = document.getElementById('error-msg');
+    $('submit-btn').addEventListener('click', async () => {
+        const btn = $('submit-btn');
+        const errEl = $('error-msg');
 
         btn.disabled = true;
         btn.textContent = '예약 중...';
         errEl.style.display = 'none';
 
         try {
-            const res = await fetch('/reservations', {
+            const res = await Auth.authFetch('/reservations', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    name,
                     date: state.date,
                     timeId: state.timeId,
                     themeId: state.theme.id,
                 }),
             });
 
-            if (!res.ok) throw new Error(await res.text());
-
-            showSuccess(name);
-        } catch (e) {
-            errEl.textContent = '예약에 실패했습니다. 다시 시도해주세요.';
+            if (!res.ok) {
+                let msg = '예약에 실패했습니다.';
+                try {
+                    const body = await res.json();
+                    msg = body.message || msg;
+                } catch {}
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = '예약하기';
+                return;
+            }
+            showSuccess();
+        } catch {
+            errEl.textContent = '서버 요청에 실패했습니다.';
             errEl.style.display = 'block';
             btn.disabled = false;
             btn.textContent = '예약하기';
         }
     });
 
-    /* ── 성공 화면 ── */
-    function showSuccess(name) {
+    function showSuccess() {
+        const user = Auth.currentUser();
         const { theme, date, timeName } = state;
-        document.getElementById('main').innerHTML = `
+        $('main').innerHTML = `
             <div class="success-box">
                 <div class="icon">🎉</div>
                 <h2>예약이 완료되었습니다!</h2>
                 <p>
-                    <strong>${name}</strong>님의 <strong>${theme.name}</strong><br>
-                    ${date} · ${timeName} 예약이 확정되었습니다.
+                    <strong>${escapeHtml(user.name)}</strong>님의 <strong>${escapeHtml(theme.name)}</strong><br>
+                    ${escapeHtml(date)} · ${escapeHtml(timeName)} 예약이 확정되었습니다.
                 </p>
-                <a href="/" class="btn-home">메인으로 돌아가기</a>
+                <a href="/my-reservations.html" class="btn-home">내 예약 보기</a>
             </div>
         `;
     }
 
-    /* ── 단계 상태 전환 (active / done / '') ── */
     function setStep(id, cls) {
-        const el = document.getElementById(`step-${id}`);
+        const el = $(`step-${id}`);
         el.classList.remove('active', 'done');
         if (cls) el.classList.add(cls);
     }
 
-    /* 날짜 최솟값: 오늘 */
     const today = new Date().toISOString().slice(0, 10);
-    document.getElementById('date-input').min = today;
+    $('date-input').min = today;
 
+    renderNav();
     initTheme();
 </script>
 

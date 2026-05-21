@@ -44,14 +44,18 @@
             letter-spacing: 0.5px;
         }
 
-        nav a {
+        nav a, nav button {
             color: #94a3b8;
             text-decoration: none;
             margin-left: 1.5rem;
             font-size: 0.875rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
             transition: color 0.15s;
         }
-        nav a:hover { color: #f1f5f9; }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
         nav a.active { color: #f59e0b; font-weight: 700; }
 
         main {
@@ -113,30 +117,24 @@
 <body>
 
 <header>
-    <a href="/admin/index.html" class="logo">🔐 방탈출 <span class="admin-badge">ADMIN</span></a>
-    <nav>
-        <a href="/admin/index.html" class="active">홈</a>
-        <a href="/admin/reservations.html">예약</a>
-        <a href="/admin/themes.html">테마</a>
-        <a href="/admin/times.html">시간</a>
-        <a href="/">사용자 화면</a>
-    </nav>
+    <a href="/admin/index.html" class="logo">🔐 방탈출 <span class="admin-badge">MANAGER</span></a>
+    <nav id="user-nav"></nav>
 </header>
 
 <main>
-    <h1>👋 관리자 메뉴</h1>
-    <p class="sub">예약, 테마, 시간을 관리할 수 있습니다.</p>
+    <h1>👋 매니저 메뉴</h1>
+    <p class="sub" id="page-sub">자기 매장의 예약·테마·시간을 관리할 수 있습니다.</p>
 
     <div class="menu-grid">
         <a href="/admin/reservations.html" class="menu-card">
             <div class="menu-icon">📋</div>
             <div class="menu-title">예약 관리</div>
-            <div class="menu-desc">전체 예약을 조회하고 삭제할 수 있습니다.</div>
+            <div class="menu-desc">자기 매장의 예약을 조회·변경·삭제할 수 있습니다.</div>
         </a>
         <a href="/admin/themes.html" class="menu-card">
             <div class="menu-icon">🎭</div>
             <div class="menu-title">테마 관리</div>
-            <div class="menu-desc">테마를 추가/삭제할 수 있습니다.</div>
+            <div class="menu-desc">자기 매장의 테마를 추가/삭제할 수 있습니다.</div>
         </a>
         <a href="/admin/times.html" class="menu-card">
             <div class="menu-icon">🕐</div>
@@ -145,6 +143,32 @@
         </a>
     </div>
 </main>
+
+<script src="/js/auth.js"></script>
+<script>
+    if (!Auth.requireManager()) {
+        // requireManager 내부에서 리다이렉트
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    const user = Auth.currentUser();
+    document.getElementById('user-nav').innerHTML = `
+        <a href="/admin/index.html" class="active">홈</a>
+        <a href="/admin/reservations.html">예약</a>
+        <a href="/admin/themes.html">테마</a>
+        <a href="/admin/times.html">시간</a>
+        <a href="/">사용자 화면</a>
+        <button id="logout-btn">로그아웃</button>
+    `;
+    document.getElementById('logout-btn').addEventListener('click', Auth.logout);
+    document.getElementById('page-sub').textContent =
+        `${user.name} 매니저님 환영합니다. (매장 #${user.storeId})`;
+</script>
 
 </body>
 </html>

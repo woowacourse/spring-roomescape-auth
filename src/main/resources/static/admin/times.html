@@ -30,11 +30,12 @@
             background: #ef4444; color: #0f172a; font-size: 0.65rem; font-weight: 800;
             padding: 0.15rem 0.45rem; border-radius: 4px; margin-left: 0.5rem; vertical-align: middle;
         }
-        nav a {
+        nav a, nav button {
             color: #94a3b8; text-decoration: none; margin-left: 1.5rem;
-            font-size: 0.875rem; transition: color 0.15s;
+            font-size: 0.875rem; background: none; border: none; cursor: pointer;
+            font-family: inherit; transition: color 0.15s;
         }
-        nav a:hover { color: #f1f5f9; }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
         nav a.active { color: #f59e0b; font-weight: 700; }
 
         main {
@@ -167,14 +168,8 @@
 <body>
 
 <header>
-    <a href="/admin/index.html" class="logo">🔐 방탈출 <span class="admin-badge">ADMIN</span></a>
-    <nav>
-        <a href="/admin/index.html">홈</a>
-        <a href="/admin/reservations.html">예약</a>
-        <a href="/admin/themes.html">테마</a>
-        <a href="/admin/times.html" class="active">시간</a>
-        <a href="/">사용자 화면</a>
-    </nav>
+    <a href="/admin/index.html" class="logo">🔐 방탈출 <span class="admin-badge">MANAGER</span></a>
+    <nav id="user-nav"></nav>
 </header>
 
 <main>
@@ -210,9 +205,27 @@
     </div>
 </div>
 
+<script src="/js/auth.js"></script>
 <script>
+    if (!Auth.requireManager()) {
+        // requireManager 내부에서 리다이렉트
+    }
+
     let pendingTime = null;
     const $ = (id) => document.getElementById(id);
+
+    function renderNav() {
+        $('user-nav').innerHTML = `
+            <a href="/admin/index.html">홈</a>
+            <a href="/admin/reservations.html">예약</a>
+            <a href="/admin/themes.html">테마</a>
+            <a href="/admin/times.html" class="active">시간</a>
+            <a href="/">사용자 화면</a>
+            <button id="logout-btn">로그아웃</button>
+        `;
+        $('logout-btn').addEventListener('click', Auth.logout);
+    }
+    renderNav();
 
     function showToast(type, text, ms = 3000) {
         $('toast').innerHTML = `<div class="toast toast-${type}">${text}</div>`;
@@ -277,7 +290,7 @@
 
         btn.disabled = true;
         try {
-            const res = await fetch('/admin/times', {
+            const res = await Auth.authFetch('/admin/times', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ startAt }),
@@ -316,7 +329,7 @@
         const btn = $('modal-confirm');
         btn.disabled = true;
         try {
-            const res = await fetch(`/admin/times/${t.id}`, { method: 'DELETE' });
+            const res = await Auth.authFetch(`/admin/times/${t.id}`, { method: 'DELETE' });
             if (!res.ok) {
                 showToast('error', await parseError(res));
                 closeModal();

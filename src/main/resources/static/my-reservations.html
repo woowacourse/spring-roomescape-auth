@@ -33,13 +33,29 @@
             text-decoration: none;
         }
 
-        .btn-back {
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        nav a, nav button {
             color: #94a3b8;
             text-decoration: none;
             font-size: 0.875rem;
-            transition: color 0.15s;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
         }
-        .btn-back:hover { color: #f1f5f9; }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
+        .user-pill {
+            background: #0f172a;
+            border: 1px solid #475569;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+        }
 
         main {
             max-width: 720px;
@@ -60,46 +76,6 @@
             font-size: 0.9rem;
         }
 
-        /* ── 이름 입력 ── */
-        .search-box {
-            background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 14px;
-            padding: 1.5rem;
-            margin-bottom: 2rem;
-            display: flex;
-            gap: 0.75rem;
-        }
-
-        .search-box input {
-            flex: 1;
-            background: #0f172a;
-            border: 1px solid #475569;
-            border-radius: 8px;
-            color: #f1f5f9;
-            font-size: 1rem;
-            padding: 0.7rem 1rem;
-            outline: none;
-            transition: border-color 0.15s;
-        }
-        .search-box input::placeholder { color: #475569; }
-        .search-box input:focus { border-color: #f59e0b; }
-
-        .btn-primary {
-            background: #f59e0b;
-            color: #0f172a;
-            border: none;
-            border-radius: 8px;
-            padding: 0.7rem 1.4rem;
-            font-size: 0.9rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.15s;
-        }
-        .btn-primary:hover { background: #d97706; }
-        .btn-primary:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
-
-        /* ── 토스트 ── */
         #toast {
             position: fixed;
             top: 5rem;
@@ -122,14 +98,8 @@
             min-width: 280px;
         }
         @keyframes toast-slide {
-            from {
-                opacity: 0;
-                transform: translateY(-12px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(-12px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         .toast-success {
             background: #14532d;
@@ -144,7 +114,6 @@
         }
         .toast-error::before { content: '✕'; font-size: 1.2rem; color: #f87171; }
 
-        /* ── 예약 카드 ── */
         .res-list {
             display: flex;
             flex-direction: column;
@@ -225,10 +194,7 @@
             background: #ef4444;
             color: #0f172a;
         }
-        .btn-action:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
+        .btn-action:disabled { opacity: 0.4; cursor: not-allowed; }
 
         .res-expired {
             flex-shrink: 0;
@@ -249,7 +215,6 @@
             font-size: 0.95rem;
         }
 
-        /* ── 모달 ── */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -331,11 +296,7 @@
         }
         .time-slot:hover:not(.booked) { border-color: #f59e0b; background: #1e293b; }
         .time-slot.selected { border-color: #f59e0b; background: #f59e0b22; color: #f59e0b; }
-        .time-slot.booked {
-            opacity: 0.35;
-            cursor: not-allowed;
-            filter: grayscale(1);
-        }
+        .time-slot.booked { opacity: 0.35; cursor: not-allowed; filter: grayscale(1); }
 
         .modal-actions {
             display: flex;
@@ -356,6 +317,11 @@
             color: #f1f5f9;
         }
         .btn-secondary:hover { background: #475569; }
+        .btn-primary {
+            background: #f59e0b;
+            color: #0f172a;
+        }
+        .btn-primary:hover { background: #d97706; }
         .btn-danger {
             background: #ef4444;
             color: #0f172a;
@@ -368,26 +334,22 @@
 
 <header>
     <a href="/" class="logo">🔐 방탈출</a>
-    <a href="/" class="btn-back">← 홈으로</a>
+    <nav id="user-nav"></nav>
 </header>
 
 <main>
     <div class="page-header">
         <h1 class="page-title">📂 내 예약</h1>
-        <p class="page-sub">예약자 이름을 입력하면 본인 예약을 조회할 수 있습니다.</p>
-    </div>
-
-    <div class="search-box">
-        <input type="text" id="name-input" placeholder="이름을 입력하세요" maxlength="20" />
-        <button class="btn-primary" id="search-btn">조회</button>
+        <p class="page-sub" id="page-sub"></p>
     </div>
 
     <div id="toast"></div>
 
-    <div id="res-list" class="res-list"></div>
+    <div id="res-list" class="res-list">
+        <p class="state-msg">불러오는 중...</p>
+    </div>
 </main>
 
-<!-- 취소 확인 모달 -->
 <div class="modal-backdrop" id="cancel-modal">
     <div class="modal">
         <h3>예약을 취소하시겠습니까?</h3>
@@ -399,7 +361,6 @@
     </div>
 </div>
 
-<!-- 변경 모달 -->
 <div class="modal-backdrop" id="edit-modal">
     <div class="modal">
         <h3>예약 일시 변경</h3>
@@ -420,18 +381,39 @@
     </div>
 </div>
 
+<script src="/js/auth.js"></script>
 <script>
-    let currentName = '';
-    let pendingReservation = null;
-    let editState = { reservation: null, date: null, timeId: null };
+    if (!Auth.requireLogin()) {
+        // requireLogin 내부에서 리다이렉트
+    }
 
     const $ = (id) => document.getElementById(id);
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function renderNav() {
+        const user = Auth.currentUser();
+        const adminLink = Auth.isManager() ? `<a href="/admin/index.html">관리자</a>` : '';
+        $('user-nav').innerHTML = `
+            <span class="user-pill">${escapeHtml(user.name)}</span>
+            <a href="/">홈</a>
+            ${adminLink}
+            <button id="logout-btn">로그아웃</button>
+        `;
+        $('logout-btn').addEventListener('click', Auth.logout);
+        $('page-sub').textContent = `${user.name}님의 예약 내역입니다.`;
+    }
+
+    let pendingReservation = null;
+    let editState = { reservation: null, date: null, timeId: null };
 
     function showToast(type, text, ms = 3000) {
         $('toast').innerHTML = `<div class="toast toast-${type}">${text}</div>`;
         if (ms) setTimeout(() => { $('toast').innerHTML = ''; }, ms);
     }
-    function clearToast() { $('toast').innerHTML = ''; }
 
     async function parseError(res) {
         try {
@@ -442,21 +424,17 @@
         }
     }
 
-    // ── 조회 ──
-    async function searchReservations() {
-        const name = $('name-input').value.trim();
-        if (!name) {
-            showToast('error', '이름을 입력해주세요.');
-            return;
-        }
-        currentName = name;
-        clearToast();
+    function isExpired(r) {
+        const slot = new Date(`${r.date}T${r.time.startAt}`);
+        return slot.getTime() < Date.now();
+    }
 
+    async function loadReservations() {
         const list = $('res-list');
         list.innerHTML = '<p class="state-msg">불러오는 중...</p>';
 
         try {
-            const res = await fetch(`/reservations?name=${encodeURIComponent(name)}`);
+            const res = await Auth.authFetch('/reservations');
             if (!res.ok) {
                 list.innerHTML = '';
                 showToast('error', await parseError(res));
@@ -464,7 +442,7 @@
             }
             const reservations = await res.json();
             if (reservations.length === 0) {
-                list.innerHTML = `<p class="state-msg">「${escapeHtml(name)}」 이름으로 예약된 내역이 없습니다.</p>`;
+                list.innerHTML = `<p class="state-msg">예약 내역이 없습니다.</p>`;
                 return;
             }
             list.innerHTML = '';
@@ -472,17 +450,6 @@
         } catch {
             list.innerHTML = '<p class="state-msg">조회에 실패했습니다.</p>';
         }
-    }
-
-    function escapeHtml(s) {
-        return String(s).replace(/[&<>"']/g, c => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
-    }
-
-    function isExpired(r) {
-        const slot = new Date(`${r.date}T${r.time.startAt}`);
-        return slot.getTime() < Date.now();
     }
 
     function createReservationCard(r) {
@@ -516,7 +483,6 @@
         return card;
     }
 
-    // ── 취소 모달 ──
     function openCancelModal(r) {
         pendingReservation = r;
         $('cancel-modal-text').innerHTML = `
@@ -539,8 +505,7 @@
         btn.disabled = true;
         btn.textContent = '취소 중...';
         try {
-            const res = await fetch(`/reservations/${r.id}?name=${encodeURIComponent(currentName)}`,
-                { method: 'DELETE' });
+            const res = await Auth.authFetch(`/reservations/${r.id}`, { method: 'DELETE' });
             if (!res.ok) {
                 showToast('error', await parseError(res));
                 closeCancelModal();
@@ -548,7 +513,7 @@
             }
             closeCancelModal();
             showToast('success', `#${r.id} 예약이 취소되었습니다.`);
-            await searchReservations();
+            await loadReservations();
         } catch {
             closeCancelModal();
             showToast('error', '취소에 실패했습니다.');
@@ -557,7 +522,6 @@
         }
     }
 
-    // ── 변경 모달 ──
     function openEditModal(r) {
         editState = { reservation: r, date: null, timeId: null };
         $('edit-modal-text').innerHTML = `
@@ -620,8 +584,8 @@
         btn.disabled = true;
         btn.textContent = '변경 중...';
         try {
-            const res = await fetch(
-                `/reservations/${reservation.id}?name=${encodeURIComponent(currentName)}`,
+            const res = await Auth.authFetch(
+                `/reservations/${reservation.id}`,
                 {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
@@ -641,7 +605,7 @@
                 `예약이 변경되었습니다 — ${updated.theme.name} · ${updated.date} ${updated.time.startAt}`,
                 4000
             );
-            await searchReservations();
+            await loadReservations();
         } catch {
             showToast('error', '변경에 실패했습니다.');
             btn.disabled = false;
@@ -649,11 +613,6 @@
         }
     }
 
-    // ── 이벤트 바인딩 ──
-    $('search-btn').addEventListener('click', searchReservations);
-    $('name-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') searchReservations();
-    });
     $('cancel-modal-close').addEventListener('click', closeCancelModal);
     $('cancel-modal-confirm').addEventListener('click', confirmCancel);
     $('cancel-modal').addEventListener('click', (e) => {
@@ -665,6 +624,9 @@
         if (e.target.id === 'edit-modal') closeEditModal();
     });
     $('edit-date').addEventListener('change', loadTimes);
+
+    renderNav();
+    loadReservations();
 </script>
 
 </body>
