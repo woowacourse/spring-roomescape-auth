@@ -1,0 +1,66 @@
+(() => {
+    const rows = document.getElementById('rows');
+    const addBtn = document.getElementById('add-btn');
+    const userIdEl = document.getElementById('r-user-id');
+    const dateEl = document.getElementById('r-date');
+    const timeEl = document.getElementById('r-time');
+    const themeEl = document.getElementById('r-theme');
+
+    rows.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteRow(btn.closest('tr')));
+    });
+
+    addBtn.addEventListener('click', async () => {
+        const body = {
+            userId: Number(userIdEl.value),
+            date: dateEl.value,
+            timeId: Number(timeEl.value),
+            themeId: Number(themeEl.value)
+        };
+        if (!body.userId || !body.date || !body.timeId || !body.themeId) {
+            return showToast('모든 항목을 입력해주세요.', 'error');
+        }
+        try {
+            const res = await apiFetch(window.RESERVATION_API_PATH, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            const r = await res.json();
+            appendRow(r);
+            userIdEl.value = '';
+            dateEl.value = '';
+            timeEl.value = '';
+            themeEl.value = '';
+            toastSuccess('예약이 추가되었습니다.');
+        } catch (e) {
+            toastError(e);
+        }
+    });
+
+    function appendRow(r) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = r.id;
+        tr.innerHTML = `
+            <td>${r.id}</td>
+            <td>${r.name}</td>
+            <td>${r.date}</td>
+            <td>${r.time.startAt}</td>
+            <td>${r.theme.name}</td>
+            <td><button type="button" class="btn btn-danger btn-sm delete-btn">삭제</button></td>`;
+        tr.querySelector('.delete-btn').addEventListener('click', () => deleteRow(tr));
+        rows.appendChild(tr);
+    }
+
+    async function deleteRow(tr) {
+        if (!confirm('삭제하시겠습니까?')) return;
+        const id = tr.dataset.id;
+        try {
+            await apiFetch(`${window.RESERVATION_API_PATH}/${id}`, {method: 'DELETE'});
+            tr.remove();
+            toastSuccess('예약이 삭제되었습니다.');
+        } catch (e) {
+            toastError(e);
+        }
+    }
+})();

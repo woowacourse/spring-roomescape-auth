@@ -35,3 +35,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# 개인
+https/
+.claude/
+memo/
+CLAUDE.md
