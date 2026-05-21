@@ -3,26 +3,34 @@ package roomescape.domain;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import roomescape.exception.AuthenticationErrorCode;
 import roomescape.exception.ReservationErrorCode;
 import roomescape.exception.RoomEscapeException;
 
 public class Reservation {
 
     private static final long NAME_MAX_LENGTH = 20L;
+
     private final Long id;
+    private final Long branchId;
     private final Long memberId;
     private final String name;
     private final LocalDate date;
     private final ReservationTime time;
     private final Theme theme;
 
-    private Reservation(Long id, Long memberId, String name, LocalDate date, ReservationTime time,
-            Theme theme) {
+    private Reservation(Long id, Long branchId, Long memberId, String name, LocalDate date,
+            ReservationTime time, Theme theme) {
+        validateId(id);
+        validateBranchId(branchId);
+        validateMemberId(memberId);
         validateName(name);
         validateDate(date);
         validateTime(time);
         validateTheme(theme);
+
         this.id = id;
+        this.branchId = branchId;
         this.memberId = memberId;
         this.name = name;
         this.date = date;
@@ -30,34 +38,37 @@ public class Reservation {
         this.theme = theme;
     }
 
-    public static Reservation create(Member member, LocalDate date, ReservationTime time,
-            Theme theme) {
-        validateMember(member);
-        return new Reservation(null, member.getId(), member.getName(), date, time, theme);
-    }
-
-    public static Reservation create(String name, LocalDate date, ReservationTime time,
-            Theme theme) {
-        return new Reservation(null, null, name, date, time, theme);
-    }
-
-    public static Reservation of(Long id, Long memberId, String name, LocalDate date,
+    public static Reservation create(Long branchId, Member member, LocalDate date,
             ReservationTime time, Theme theme) {
-        validateId(id);
-        return new Reservation(id, memberId, name, date, time, theme);
+        validateMember(member);
+        return new Reservation(null, branchId, member.getId(), member.getName(), date, time, theme);
     }
 
-    public static Reservation of(Long id, String name, LocalDate date, ReservationTime time,
-            Theme theme) {
-        return of(id, null, name, date, time, theme);
+    public static Reservation create(Long branchId, String name, LocalDate date,
+            ReservationTime time, Theme theme) {
+        return new Reservation(null, branchId, null, name, date, time, theme);
+    }
+
+    public static Reservation of(Long id, Long branchId, Long memberId, String name,
+            LocalDate date, ReservationTime time, Theme theme) {
+        return new Reservation(id, branchId, memberId, name, date, time, theme);
     }
 
     private static void validateId(Long id) {
-        if (id == null) {
-            throw new IllegalStateException("ID는 필수값입니다.");
-        }
-        if (id < 1) {
+        if (id != null && id < 1) {
             throw new IllegalStateException("ID는 1 이상의 숫자여야 합니다. (입력값: " + id + ")");
+        }
+    }
+
+    private static void validateBranchId(Long branchId) {
+        if (branchId == null || branchId < 1) {
+            throw new RoomEscapeException(ReservationErrorCode.INVALID_BRANCH);
+        }
+    }
+
+    private static void validateMemberId(Long memberId) {
+        if (memberId == null || memberId < 1) {
+            throw new RoomEscapeException(ReservationErrorCode.INVALID_MEMBER);
         }
     }
 
@@ -69,7 +80,7 @@ public class Reservation {
 
     private static void validateMember(Member member) {
         if (member == null || member.getId() == null) {
-            throw new RoomEscapeException(ReservationErrorCode.INVALID_NAME);
+            throw new RoomEscapeException(AuthenticationErrorCode.LOGIN_REQUIRED);
         }
     }
 
@@ -93,7 +104,6 @@ public class Reservation {
 
     public void validateNotPastTime(LocalDateTime now) {
         LocalDateTime reservationDateTime = LocalDateTime.of(date, time.getStartAt());
-
         if (reservationDateTime.isBefore(now)) {
             throw new RoomEscapeException(ReservationErrorCode.RESERVATION_PAST_TIME);
         }
@@ -101,6 +111,10 @@ public class Reservation {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getBranchId() {
+        return branchId;
     }
 
     public Long getMemberId() {
@@ -136,27 +150,14 @@ public class Reservation {
         if (this == o) {
             return true;
         }
-        if (o == null || getClass() != o.getClass()) {
+        if (!(o instanceof Reservation that)) {
             return false;
         }
-        Reservation that = (Reservation) o;
         return Objects.equals(id, that.id);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(id);
-    }
-
-    @Override
-    public String toString() {
-        return "Reservation{" +
-                "id=" + id +
-                ", memberId=" + memberId +
-                ", name='" + name + '\'' +
-                ", date=" + date +
-                ", time=" + time +
-                ", theme=" + theme +
-                '}';
     }
 }

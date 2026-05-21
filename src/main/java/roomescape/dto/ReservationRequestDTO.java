@@ -6,6 +6,9 @@ import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 
 public record ReservationRequestDTO(
+        @NotNull(message = "시간 지정은 필수입니다.")
+        @Positive(message = "시간 id는 양수여야 합니다.")
+        Long branchId,
         String name,
 
         @NotNull(message = "예약 날짜는 필수입니다.")
