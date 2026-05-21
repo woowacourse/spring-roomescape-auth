@@ -125,6 +125,54 @@ class ReservationFlowTest {
                 .statusCode(201);
     }
 
+    @Test
+    void 다른_회원이_예약_삭제시_403() {
+        String ownerToken = login("user1@test.com", "password1");
+        Map<String, Object> reservation = new HashMap<>();
+        reservation.put("themeId", 1);
+        reservation.put("date", "2026-12-30");
+        reservation.put("timeId", 1);
+
+        int reservationId = RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)
+                .contentType(ContentType.JSON)
+                .body(reservation)
+                .when().post("/api/reservations")
+                .then().statusCode(201)
+                .extract().jsonPath().getInt("id");
+
+        String otherToken = login("user2@test.com", "password2");
+        RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherToken)
+                .when().delete("/api/reservations/" + reservationId)
+                .then().log().all()
+                .statusCode(403);
+    }
+
+    @Test
+    void 매니저는_다른_회원_예약도_삭제_가능() {
+        String ownerToken = login("user1@test.com", "password1");
+        Map<String, Object> reservation = new HashMap<>();
+        reservation.put("themeId", 1);
+        reservation.put("date", "2026-12-29");
+        reservation.put("timeId", 1);
+
+        int reservationId = RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)
+                .contentType(ContentType.JSON)
+                .body(reservation)
+                .when().post("/api/reservations")
+                .then().statusCode(201)
+                .extract().jsonPath().getInt("id");
+
+        String managerToken = login("admin@test.com", "admin123");
+        RestAssured.given().log().all()
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken)
+                .when().delete("/api/reservations/" + reservationId)
+                .then().log().all()
+                .statusCode(204);
+    }
+
     private String login(String email, String password) {
         Map<String, String> body = new HashMap<>();
         body.put("email", email);

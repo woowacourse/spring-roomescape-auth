@@ -100,7 +100,7 @@ class ReservationTest {
     void 본인이면_통과() {
         Reservation reservation = new Reservation(1L, member, theme, LocalDate.of(2026, 12, 31), time, null);
 
-        assertThatCode(() -> reservation.checkOwner(member.getId()))
+        assertThatCode(() -> reservation.checkOwner(member))
                 .doesNotThrowAnyException();
     }
 
@@ -108,7 +108,16 @@ class ReservationTest {
     void 본인이_아니면_예외() {
         Reservation reservation = new Reservation(1L, member, theme, LocalDate.of(2026, 12, 31), time, null);
 
-        assertThatThrownBy(() -> reservation.checkOwner(otherMember.getId()))
+        assertThatThrownBy(() -> reservation.checkOwner(otherMember))
                 .isInstanceOf(RoomescapeException.class);
+    }
+
+    @Test
+    void 매니저는_다른_사람_예약도_통과() {
+        Member manager = new Member(99L, "admin@test.com", "admin123", "관리자", "MANAGER");
+        Reservation reservation = new Reservation(1L, member, theme, LocalDate.of(2026, 12, 31), time, null);
+
+        assertThatCode(() -> reservation.checkOwner(manager))
+                .doesNotThrowAnyException();
     }
 }
