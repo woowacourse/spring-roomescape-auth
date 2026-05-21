@@ -11,6 +11,7 @@ import roomescape.controller.dto.ErrorResponse;
 import roomescape.exception.AuthenticationException;
 import roomescape.exception.BusinessRuleViolationException;
 import roomescape.exception.ConflictException;
+import roomescape.exception.ForbiddenException;
 import roomescape.exception.NotFoundException;
 
 @RestControllerAdvice
@@ -21,6 +22,13 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ErrorResponse authenticationExceptionHandle(AuthenticationException e) {
         log.warn("AuthenticationException 발생: {}", e.getMessage());
+        return new ErrorResponse(e.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse forbiddenExceptionHandle(ForbiddenException e) {
+        log.warn("ForbiddenException 발생: {}", e.getMessage());
         return new ErrorResponse(e.getMessage());
     }
 

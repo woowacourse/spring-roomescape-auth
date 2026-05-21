@@ -44,6 +44,14 @@ public class ReservationController {
                 .toList();
     }
 
+    @GetMapping("/managed")
+    @AuthRequired
+    public List<ReservationResponse> findManaged(@LoginMember Member member) {
+        return reservationService.findVisibleTo(member).stream()
+                .map(ReservationResponse::toDto)
+                .toList();
+    }
+
     @PostMapping
     @AuthRequired
     @ResponseStatus(HttpStatus.CREATED)
@@ -56,15 +64,16 @@ public class ReservationController {
     @PatchMapping("/{id}")
     @AuthRequired
     @ResponseStatus(HttpStatus.OK)
-    public ReservationResponse update(@PathVariable Long id, @RequestBody ReservationUpdateRequest dto) {
-        Reservation reservation = reservationService.update(id, dto);
+    public ReservationResponse update(@LoginMember Member member,
+            @PathVariable Long id, @RequestBody ReservationUpdateRequest dto) {
+        Reservation reservation = reservationService.update(member, id, dto);
         return ReservationResponse.toDto(reservation);
     }
 
     @DeleteMapping("/{id}")
     @AuthRequired
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        reservationService.cancel(id);
+    public void delete(@LoginMember Member member, @PathVariable Long id) {
+        reservationService.cancel(member, id);
     }
 }
