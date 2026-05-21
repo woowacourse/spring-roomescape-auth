@@ -70,7 +70,7 @@ public class ReservationService {
     @Transactional
     public ReservationResponse update(Long id, ReservationUpdateRequest request, Member member) {
         Reservation reservation = getReservation(id);
-        reservation.checkOwner(member.getId());
+        reservation.checkOwner(member);
 
         ReservationTime reservationTime = getReservationTime(request.timeId());
         Theme theme = getTheme(request.themeId());
@@ -87,7 +87,7 @@ public class ReservationService {
     @Transactional
     public void delete(Long id, Member member) {
         Reservation reservation = getReservation(id);
-        reservation.checkOwner(member.getId());
+        reservation.checkOwner(member);
         Reservation canceled = reservation.cancel(LocalDateTime.now(clock));
         reservationRepository.update(canceled);
     }

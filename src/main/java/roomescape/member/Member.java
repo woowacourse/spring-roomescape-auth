@@ -35,4 +35,8 @@ public class Member {
     public String getRole() {
         return role;
     }
+
+    public boolean isManager() {
+        return "MANAGER".equals(role);
+    }
 }

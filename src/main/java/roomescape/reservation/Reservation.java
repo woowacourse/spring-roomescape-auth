@@ -72,8 +72,11 @@ public class Reservation {
         return new Reservation(this.id, this.member, newTheme, newDate, newTime, null);
     }
 
-    public void checkOwner(Long memberId) {
-        if (!belongsTo(memberId)) {
+    public void checkOwner(Member member) {
+        if (member.isManager()) {
+            return;
+        }
+        if (!belongsTo(member.getId())) {
             throw new RoomescapeException(ErrorReason.RESERVATION_NOT_OWNER);
         }
     }
