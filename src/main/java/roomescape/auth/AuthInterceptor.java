@@ -2,7 +2,6 @@ package roomescape.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -13,6 +12,12 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     private static final String LOGIN_REQUIRED = "로그인이 필요합니다.";
 
+    private final CompositeMemberIdExtractor memberIdExtractor;
+
+    public AuthInterceptor(CompositeMemberIdExtractor memberIdExtractor) {
+        this.memberIdExtractor = memberIdExtractor;
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
@@ -21,8 +26,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (!requiresAuth(handlerMethod)) {
             return true;
         }
-        HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute(SessionConstants.LOGIN_MEMBER_ID) == null) {
+        if (memberIdExtractor.extract(request).isEmpty()) {
             throw new AuthenticationException(LOGIN_REQUIRED);
         }
         return true;

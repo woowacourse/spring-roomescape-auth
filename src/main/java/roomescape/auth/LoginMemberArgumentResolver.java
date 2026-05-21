@@ -1,7 +1,6 @@
 package roomescape.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -15,9 +14,12 @@ import roomescape.service.AuthService;
 public class LoginMemberArgumentResolver implements HandlerMethodArgumentResolver {
 
     private final AuthService authService;
+    private final CompositeMemberIdExtractor memberIdExtractor;
 
-    public LoginMemberArgumentResolver(AuthService authService) {
+    public LoginMemberArgumentResolver(AuthService authService,
+            CompositeMemberIdExtractor memberIdExtractor) {
         this.authService = authService;
+        this.memberIdExtractor = memberIdExtractor;
     }
 
     @Override
@@ -29,23 +31,8 @@ public class LoginMemberArgumentResolver implements HandlerMethodArgumentResolve
     @Override
     public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
             NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
-        HttpServletRequest httpRequest = webRequest.getNativeRequest(HttpServletRequest.class);
-        Long memberId = extractMemberId(httpRequest);
+        HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
+        Long memberId = memberIdExtractor.extract(request).orElse(null);
         return authService.findLoggedInMember(memberId);
-    }
-
-    private Long extractMemberId(HttpServletRequest request) {
-        if (request == null) {
-            return null;
-        }
-        HttpSession session = request.getSession(false);
-        if (session == null) {
-            return null;
-        }
-        Object value = session.getAttribute(SessionConstants.LOGIN_MEMBER_ID);
-        if (value instanceof Long memberId) {
-            return memberId;
-        }
-        return null;
     }
 }
