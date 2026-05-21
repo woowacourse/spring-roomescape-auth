@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
+import roomescape.domain.Store;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
 import roomescape.dto.reservation.CancelReservationCommand;
@@ -18,6 +19,7 @@ import roomescape.exception.ReservationOwnerMismatchException;
 import roomescape.exception.ResourceNotFoundException;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
+import roomescape.repository.StoreRepository;
 import roomescape.repository.ThemeRepository;
 import roomescape.repository.UserRepository;
 
@@ -28,17 +30,20 @@ public class ReservationService {
     private final ThemeRepository themeRepository;
     private final ReservationTimeRepository reservationTimeRepository;
     private final UserRepository userRepository;
+    private final StoreRepository storeRepository;
     private final TimeProvider timeProvider;
 
     public ReservationService(ReservationRepository reservationRepository,
                               ThemeRepository themeRepository,
                               ReservationTimeRepository reservationTimeRepository,
                               UserRepository userRepository,
+                              StoreRepository storeRepository,
                               TimeProvider timeProvider) {
         this.reservationRepository = reservationRepository;
         this.themeRepository = themeRepository;
         this.reservationTimeRepository = reservationTimeRepository;
         this.userRepository = userRepository;
+        this.storeRepository = storeRepository;
         this.timeProvider = timeProvider;
     }
 
@@ -76,7 +81,9 @@ public class ReservationService {
                 .orElseThrow(() -> new ResourceNotFoundException("테마", command.themeId()));
         ReservationTime reservationTime = reservationTimeRepository.findById(command.timeId())
                 .orElseThrow(() -> new ResourceNotFoundException("예약 시간", command.timeId()));
-        Reservation newReservation = new Reservation(null, user, theme, command.date(), reservationTime);
+        Store store = storeRepository.findById(command.storeId())
+                .orElseThrow(() -> new ResourceNotFoundException("매장", command.storeId()));
+        Reservation newReservation = new Reservation(null, user, theme, command.date(), reservationTime, store);
 
         validateNotPastDateTime(newReservation);
         validateNotDuplicated(newReservation);
@@ -96,7 +103,8 @@ public class ReservationService {
                 .orElseThrow(() -> new ResourceNotFoundException("테마", command.themeId()));
         ReservationTime time = reservationTimeRepository.findById(command.timeId())
                 .orElseThrow(() -> new ResourceNotFoundException("예약 시간", command.timeId()));
-        Reservation updated = new Reservation(command.reservationId(), existing.getUser(), theme, command.date(), time);
+        Reservation updated = new Reservation(command.reservationId(), existing.getUser(), theme, command.date(), time,
+                existing.getStore());
 
         validateNotPastDateTime(updated);
         validateNotDuplicatedForUpdate(existing, updated);

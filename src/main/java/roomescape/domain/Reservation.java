@@ -11,17 +11,19 @@ public class Reservation {
     private final Theme theme;
     private final LocalDate date;
     private final ReservationTime time;
+    private final Store store;
 
-    public Reservation(Long id, User user, Theme theme, LocalDate date, ReservationTime time) {
-        validate(user, theme, date, time);
+    public Reservation(Long id, User user, Theme theme, LocalDate date, ReservationTime time, Store store) {
+        validate(user, theme, date, time, store);
         this.id = id;
         this.user = user;
         this.theme = theme;
         this.date = date;
         this.time = time;
+        this.store = store;
     }
 
-    private void validate(User user, Theme theme, LocalDate date, ReservationTime time) {
+    private void validate(User user, Theme theme, LocalDate date, ReservationTime time, Store store) {
         if (user == null) {
             throw new InvalidDomainException("예약자는 필수입니다.");
         }
@@ -33,6 +35,9 @@ public class Reservation {
         }
         if (time == null) {
             throw new InvalidDomainException("예약 시간은 필수입니다.");
+        }
+        if (store == null) {
+            throw new InvalidDomainException("매장은 필수입니다.");
         }
     }
 
@@ -48,7 +53,7 @@ public class Reservation {
     }
 
     public Reservation withId(Long id) {
-        return new Reservation(id, user, theme, date, time);
+        return new Reservation(id, user, theme, date, time, store);
     }
 
     public Long getId() {
@@ -69,5 +74,9 @@ public class Reservation {
 
     public ReservationTime getTime() {
         return time;
+    }
+
+    public Store getStore() {
+        return store;
     }
 }

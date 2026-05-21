@@ -15,6 +15,7 @@ import roomescape.domain.Password;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Role;
+import roomescape.domain.Store;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
 
@@ -43,12 +44,18 @@ public class ReservationJdbcRepository implements ReservationRepository {
                 resultSet.getString("thumbnail_image_url")
         );
 
+        Store store = new Store(
+                resultSet.getLong("store_id"),
+                resultSet.getString("store_name")
+        );
+
         return new Reservation(
                 resultSet.getLong("id"),
                 user,
                 theme,
                 resultSet.getDate("date").toLocalDate(),
-                time
+                time,
+                store
         );
     };
 
@@ -63,11 +70,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
                        u.id as u_id, u.username as u_username, u.password as u_password,
                        u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
+                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
+                       s.id as store_id, s.name as store_name
                 from reservation r
                 join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
+                join store s on r.store_id = s.id
                 order by r.id
                 limit ? offset ?
                 """;
@@ -81,11 +90,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
                        u.id as u_id, u.username as u_username, u.password as u_password,
                        u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
+                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
+                       s.id as store_id, s.name as store_name
                 from reservation r
                 join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
+                join store s on r.store_id = s.id
                 where u.name = ?
                 order by r.id
                 limit ? offset ?
@@ -100,11 +111,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
                        u.id as u_id, u.username as u_username, u.password as u_password,
                        u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
+                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
+                       s.id as store_id, s.name as store_name
                 from reservation r
                 join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
+                join store s on r.store_id = s.id
                 where u.id = ?
                 order by r.id
                 """;
@@ -118,11 +131,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
                        u.id as u_id, u.username as u_username, u.password as u_password,
                        u.name as u_name, u.role as u_role,
                        t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url
+                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
+                       s.id as store_id, s.name as store_name
                 from reservation r
                 join users u on r.user_id = u.id
                 join reservation_time t on r.time_id = t.id
                 join theme th on r.theme_id = th.id
+                join store s on r.store_id = s.id
                 where r.id = ?
                 """;
         try {
@@ -134,7 +149,7 @@ public class ReservationJdbcRepository implements ReservationRepository {
 
     @Override
     public Long save(Reservation reservation) {
-        String sql = "insert into reservation(user_id, theme_id, date, time_id) values(?, ?, ?, ?)";
+        String sql = "insert into reservation(user_id, theme_id, date, time_id, store_id) values(?, ?, ?, ?, ?)";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -143,6 +158,7 @@ public class ReservationJdbcRepository implements ReservationRepository {
             ps.setLong(2, reservation.getTheme().getId());
             ps.setDate(3, Date.valueOf(reservation.getDate()));
             ps.setLong(4, reservation.getTime().getId());
+            ps.setLong(5, reservation.getStore().getId());
             return ps;
         }, keyHolder);
 
@@ -157,12 +173,13 @@ public class ReservationJdbcRepository implements ReservationRepository {
 
     @Override
     public int update(Reservation reservation) {
-        String sql = "update reservation set user_id = ?, theme_id = ?, date = ?, time_id = ? where id = ?";
+        String sql = "update reservation set user_id = ?, theme_id = ?, date = ?, time_id = ?, store_id = ? where id = ?";
         return jdbcTemplate.update(sql,
                 reservation.getUser().getId(),
                 reservation.getTheme().getId(),
                 Date.valueOf(reservation.getDate()),
                 reservation.getTime().getId(),
+                reservation.getStore().getId(),
                 reservation.getId());
     }
 

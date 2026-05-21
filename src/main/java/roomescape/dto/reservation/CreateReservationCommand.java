@@ -6,9 +6,11 @@ public record CreateReservationCommand(
         Long userId,
         Long themeId,
         LocalDate date,
-        Long timeId
+        Long timeId,
+        Long storeId
 ) {
     public static CreateReservationCommand of(Long userId, CreateReservationRequest request) {
-        return new CreateReservationCommand(userId, request.themeId(), request.date(), request.timeId());
+        return new CreateReservationCommand(userId, request.themeId(), request.date(), request.timeId(),
+                request.storeId());
     }
 }

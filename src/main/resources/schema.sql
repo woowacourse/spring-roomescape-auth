@@ -1,6 +1,8 @@
+DROP TABLE IF EXISTS store_managers;
 DROP TABLE IF EXISTS reservation;
 DROP TABLE IF EXISTS reservation_time;
 DROP TABLE IF EXISTS theme;
+DROP TABLE IF EXISTS store;
 DROP TABLE IF EXISTS users;
 
 CREATE TABLE users
@@ -12,6 +14,13 @@ CREATE TABLE users
     role     VARCHAR(127) NOT NULL,
     PRIMARY KEY (id),
     UNIQUE (username)
+);
+
+CREATE TABLE store
+(
+    id   BIGINT       NOT NULL AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id)
 );
 
 CREATE TABLE theme
@@ -37,10 +46,21 @@ CREATE TABLE reservation
     theme_id BIGINT,
     date     DATE   NOT NULL,
     time_id  BIGINT,
+    store_id BIGINT NOT NULL,
     PRIMARY KEY (id),
     FOREIGN KEY (user_id) REFERENCES users (id),
     FOREIGN KEY (time_id) REFERENCES reservation_time (id),
-    FOREIGN KEY (theme_id) REFERENCES theme (id)
+    FOREIGN KEY (theme_id) REFERENCES theme (id),
+    FOREIGN KEY (store_id) REFERENCES store (id)
+);
+
+CREATE TABLE store_managers
+(
+    store_id BIGINT NOT NULL,
+    user_id  BIGINT NOT NULL,
+    PRIMARY KEY (store_id, user_id),
+    FOREIGN KEY (store_id) REFERENCES store (id),
+    FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
 ALTER TABLE reservation
