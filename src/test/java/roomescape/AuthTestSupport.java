@@ -2,6 +2,8 @@ package roomescape;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.response.ExtractableResponse;
+import io.restassured.response.Response;
 import java.util.Map;
 
 public final class AuthTestSupport {
@@ -15,11 +17,19 @@ public final class AuthTestSupport {
     }
 
     public static String loginAndGetCookie(String email, String password) {
+        return login(email, password).cookie("JSESSIONID");
+    }
+
+    public static String loginAndGetToken(String email, String password) {
+        return login(email, password).jsonPath().getString("accessToken");
+    }
+
+    public static ExtractableResponse<Response> login(String email, String password) {
         return RestAssured.given()
                 .contentType(ContentType.JSON)
                 .body(Map.of("email", email, "password", password))
                 .when().post("/login")
                 .then().statusCode(200)
-                .extract().cookie("JSESSIONID");
+                .extract();
     }
 }
