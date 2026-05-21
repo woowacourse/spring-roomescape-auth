@@ -8,10 +8,8 @@ import java.time.LocalTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import roomescape.TestClockConfig;
-import roomescape.domain.Password;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
-import roomescape.domain.Role;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
 import roomescape.dto.reservation.ReservationResponses;
@@ -349,18 +347,14 @@ class ReservationServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
-    private Long saveUser(String name) {
-        return userRepository.save(new User("user_" + name, Password.ofEncrypted("pw"), name, Role.MEMBER));
-    }
-
     private User buildUser(String name) {
-        Long id = saveUser(name);
+        Long id = userRepository.save(Fixtures.member(name));
         return userRepository.findById(id).orElseThrow();
     }
 
     private Reservation buildReservation(User user, Long themeId, Long timeId, LocalDate date) {
         Theme theme = themeRepository.findById(themeId).orElseThrow();
         ReservationTime time = reservationTimeRepository.findById(timeId).orElseThrow();
-        return new Reservation(null, user, theme, date, time);
+        return Fixtures.reservation(user, theme, date, time);
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import roomescape.fixture.DbFixtures;
+import roomescape.fixture.Scenario;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -33,9 +34,7 @@ class AdminReservationAcceptanceTest {
 
     @Test
     void GET_admin_reservations_목록을_조회한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-06", 1L);
+        Scenario.reservation(jdbcTemplate).member("브라운").save();
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
@@ -48,11 +47,9 @@ class AdminReservationAcceptanceTest {
 
     @Test
     void GET_admin_reservations_name으로_필터링한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-01", 1L);
-        insertReservation("다른사람", 1L, "2026-05-02", 1L);
-        insertReservation("브라운", 1L, "2026-05-03", 1L);
+        Scenario.reservation(jdbcTemplate).member("브라운").date("2026-05-01").save();
+        Scenario.reservation(jdbcTemplate).member("다른사람").date("2026-05-02").save();
+        Scenario.reservation(jdbcTemplate).member("브라운").date("2026-05-03").save();
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
@@ -94,13 +91,11 @@ class AdminReservationAcceptanceTest {
 
     @Test
     void DELETE_admin_reservations_id_예약을_삭제한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-06", 1L);
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").save();
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
-                .when().delete("/admin/reservations/1")
+                .when().delete("/admin/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(200);
     }
@@ -117,35 +112,5 @@ class AdminReservationAcceptanceTest {
 
     private String managerBearer() {
         return DbFixtures.managerBearer(jdbcTemplate, MANAGER_NAME);
-    }
-
-    private void insertUser(String name, String role) {
-        String username = name + "@test.com";
-        try {
-            jdbcTemplate.update(
-                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', ?)",
-                    name, username, role);
-        } catch (org.springframework.dao.DuplicateKeyException ignored) {
-        }
-    }
-
-    private void insertTheme(Long id, String name) {
-        jdbcTemplate.update(
-                "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (?, ?, '설명', 'https://thumbnail.url')",
-                id, name);
-    }
-
-    private void insertTime(Long id, String startAt) {
-        jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (?, ?)", id, startAt);
-    }
-
-    private void insertReservation(String name, Long themeId, String date, Long timeId) {
-        String username = name + "@test.com";
-        insertUser(name, "MEMBER");
-        Long userId = jdbcTemplate.queryForObject(
-                "SELECT id FROM users WHERE username = ?", Long.class, username);
-        jdbcTemplate.update(
-                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                userId, themeId, date, timeId);
     }
 }

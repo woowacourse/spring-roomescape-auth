@@ -1,7 +1,10 @@
 package roomescape.fixture;
 
+import java.time.LocalDate;
+import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import roomescape.acceptance.AuthTestSupport;
 import roomescape.domain.Role;
 
@@ -35,16 +38,26 @@ public final class DbFixtures {
                 id, name);
     }
 
+    public static long insertTheme(JdbcTemplate jdbc, String name) {
+        return insertAndReturnKey(jdbc, "theme", Map.of(
+                "name", name, "description", "설명", "thumbnail_image_url", "https://thumbnail.url"));
+    }
+
     public static void insertTime(JdbcTemplate jdbc, long id, String startAt) {
         jdbc.update("INSERT INTO reservation_time(id, start_at) VALUES (?, ?)", id, startAt);
     }
 
+    public static long insertTime(JdbcTemplate jdbc, String startAt) {
+        return insertAndReturnKey(jdbc, "reservation_time", Map.of("start_at", startAt));
+    }
+
     public static long insertReservation(JdbcTemplate jdbc, String name, long themeId, String date, long timeId) {
-        long userId = insertMember(jdbc, name);
-        jdbc.update(
-                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                userId, themeId, date, timeId);
-        return userId;
+        return insertReservation(jdbc, insertMember(jdbc, name), themeId, date, timeId);
+    }
+
+    public static long insertReservation(JdbcTemplate jdbc, long userId, long themeId, String date, long timeId) {
+        return insertAndReturnKey(jdbc, "reservation", Map.of(
+                "user_id", userId, "theme_id", themeId, "date", LocalDate.parse(date), "time_id", timeId));
     }
 
     public static String memberBearer(JdbcTemplate jdbc, String name) {
@@ -55,5 +68,13 @@ public final class DbFixtures {
     public static String managerBearer(JdbcTemplate jdbc, String name) {
         long userId = insertManager(jdbc, name);
         return AuthTestSupport.bearer(userId, name + "@test.com", Role.MANAGER);
+    }
+
+    private static long insertAndReturnKey(JdbcTemplate jdbc, String table, Map<String, Object> values) {
+        return new SimpleJdbcInsert(jdbc)
+                .withTableName(table)
+                .usingGeneratedKeyColumns("id")
+                .executeAndReturnKey(values)
+                .longValue();
     }
 }

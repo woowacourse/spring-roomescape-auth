@@ -79,9 +79,6 @@ class AuthAcceptanceTest {
 
     @Test
     void 관리자_API는_MANAGER만_접근할_수_있다() {
-        insertUser("브라운", "MEMBER");
-        insertUser("관리자", "MANAGER");
-
         RestAssured.given().log().all()
                 .when().get("/admin/reservations")
                 .then().log().all()
@@ -107,11 +104,5 @@ class AuthAcceptanceTest {
                 .body(Map.of("username", username, "password", password, "name", name))
                 .when().post("/users")
                 .then().statusCode(201);
-    }
-
-    private void insertUser(String name, String role) {
-        jdbcTemplate.update(
-                "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', ?)",
-                name, name + "@test.com", role);
     }
 }

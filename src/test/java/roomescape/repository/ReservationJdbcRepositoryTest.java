@@ -16,6 +16,7 @@ import roomescape.domain.ReservationTime;
 import roomescape.domain.Role;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
+import roomescape.fixture.DbFixtures;
 
 @JdbcTest
 @Import(ReservationJdbcRepository.class)
@@ -29,9 +30,9 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void save_저장하면_생성된_id를_반환한다() {
-        Long userId = insertUser("브라운");
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
         User user = new User("brown@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(userId);
         Reservation reservation = new Reservation(
                 null, user, new Theme(themeId, "공포", "설명", "https://thumbnail.url"),
@@ -44,12 +45,10 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void findById_조인된_theme과_time을_매핑하여_반환한다() {
-        Long userId = insertUser("브라운");
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
-        insertReservation(userId, themeId, "2026-05-06", timeId);
-        Long reservationId = jdbcTemplate.queryForObject(
-                "SELECT id FROM reservation ORDER BY id DESC LIMIT 1", Long.class);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        Long reservationId = DbFixtures.insertReservation(jdbcTemplate, userId, themeId, "2026-05-06", timeId);
 
         Reservation found = repository.findById(reservationId).orElseThrow();
 
@@ -69,14 +68,14 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void findAll_페이징은_id_오름차순으로_limit과_offset을_적용한다() {
-        Long userA = insertUser("A");
-        Long userB = insertUser("B");
-        Long userC = insertUser("C");
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
-        insertReservation(userA, themeId, "2026-05-01", timeId);
-        insertReservation(userB, themeId, "2026-05-02", timeId);
-        insertReservation(userC, themeId, "2026-05-03", timeId);
+        Long userA = DbFixtures.insertMember(jdbcTemplate, "A");
+        Long userB = DbFixtures.insertMember(jdbcTemplate, "B");
+        Long userC = DbFixtures.insertMember(jdbcTemplate, "C");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        DbFixtures.insertReservation(jdbcTemplate, userA, themeId, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, userB, themeId, "2026-05-02", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, userC, themeId, "2026-05-03", timeId);
 
         List<Reservation> firstPage = repository.findAll(2, 0);
         List<Reservation> secondPage = repository.findAll(2, 2);
@@ -87,14 +86,12 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void update_지정한_id의_필드를_갱신한다() {
-        Long userId = insertUser("브라운");
-        Long themeA = insertTheme("A");
-        Long themeB = insertTheme("B");
-        Long time1 = insertTime("10:00");
-        Long time2 = insertTime("11:00");
-        insertReservation(userId, themeA, "2026-06-01", time1);
-        Long reservationId = jdbcTemplate.queryForObject(
-                "SELECT id FROM reservation ORDER BY id DESC LIMIT 1", Long.class);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeA = DbFixtures.insertTheme(jdbcTemplate, "A");
+        Long themeB = DbFixtures.insertTheme(jdbcTemplate, "B");
+        Long time1 = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        Long time2 = DbFixtures.insertTime(jdbcTemplate, "11:00");
+        Long reservationId = DbFixtures.insertReservation(jdbcTemplate, userId, themeA, "2026-06-01", time1);
         User user = new User("brown@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(userId);
 
         int affected = repository.update(new Reservation(
@@ -112,12 +109,10 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void deleteById_삭제된_예약은_조회되지_않는다() {
-        Long userId = insertUser("브라운");
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
-        insertReservation(userId, themeId, "2026-05-06", timeId);
-        Long reservationId = jdbcTemplate.queryForObject(
-                "SELECT id FROM reservation ORDER BY id DESC LIMIT 1", Long.class);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        Long reservationId = DbFixtures.insertReservation(jdbcTemplate, userId, themeId, "2026-05-06", timeId);
 
         repository.deleteById(reservationId);
 
@@ -128,16 +123,16 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void findTimeIdsByThemeIdAndDate_매칭하는_time_id만_반환한다() {
-        Long userId = insertUser("유저");
-        Long themeA = insertTheme("A");
-        Long themeB = insertTheme("B");
-        Long time1 = insertTime("10:00");
-        Long time2 = insertTime("11:00");
-        Long time3 = insertTime("12:00");
-        insertReservation(userId, themeA, "2026-05-06", time1);
-        insertReservation(userId, themeA, "2026-05-06", time2);
-        insertReservation(userId, themeA, "2026-05-07", time3);
-        insertReservation(userId, themeB, "2026-05-06", time3);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "유저");
+        Long themeA = DbFixtures.insertTheme(jdbcTemplate, "A");
+        Long themeB = DbFixtures.insertTheme(jdbcTemplate, "B");
+        Long time1 = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        Long time2 = DbFixtures.insertTime(jdbcTemplate, "11:00");
+        Long time3 = DbFixtures.insertTime(jdbcTemplate, "12:00");
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeA, "2026-05-06", time1);
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeA, "2026-05-06", time2);
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeA, "2026-05-07", time3);
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeB, "2026-05-06", time3);
 
         List<Long> timeIds = repository.findTimeIdsByThemeIdAndDate(themeA, LocalDate.of(2026, 5, 6));
 
@@ -146,10 +141,10 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void existsByDateAndTimeIdAndThemeId_같은_조합이_있으면_true() {
-        Long userId = insertUser("브라운");
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
-        insertReservation(userId, themeId, "2026-05-06", timeId);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeId, "2026-05-06", timeId);
 
         boolean exists = repository.existsByDateAndTimeIdAndThemeId(
                 LocalDate.of(2026, 5, 6), timeId, themeId);
@@ -159,8 +154,8 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void existsByDateAndTimeIdAndThemeId_같은_조합이_없으면_false() {
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
 
         boolean exists = repository.existsByDateAndTimeIdAndThemeId(
                 LocalDate.of(2026, 5, 6), timeId, themeId);
@@ -170,57 +165,30 @@ class ReservationJdbcRepositoryTest {
 
     @Test
     void existsByReservationTimeId_해당_시간을_참조하는_예약이_있으면_true() {
-        Long userId = insertUser("브라운");
-        Long themeId = insertTheme("공포");
-        Long timeId = insertTime("10:00");
-        insertReservation(userId, themeId, "2026-05-06", timeId);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeId, "2026-05-06", timeId);
 
         assertThat(repository.existsByReservationTimeId(timeId)).isTrue();
     }
 
     @Test
     void existsByReservationTimeId_해당_시간을_참조하는_예약이_없으면_false() {
-        Long timeId = insertTime("10:00");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
 
         assertThat(repository.existsByReservationTimeId(timeId)).isFalse();
     }
 
     @Test
     void existsByReservationTimeId_다른_시간을_참조하는_예약만_있으면_false() {
-        Long userId = insertUser("브라운");
-        Long themeId = insertTheme("공포");
-        Long usedTimeId = insertTime("10:00");
-        Long targetTimeId = insertTime("11:00");
-        insertReservation(userId, themeId, "2026-05-06", usedTimeId);
+        Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long usedTimeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        Long targetTimeId = DbFixtures.insertTime(jdbcTemplate, "11:00");
+        DbFixtures.insertReservation(jdbcTemplate, userId, themeId, "2026-05-06", usedTimeId);
 
         assertThat(repository.existsByReservationTimeId(targetTimeId)).isFalse();
     }
 
-    private Long insertUser(String name) {
-        jdbcTemplate.update(
-                "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
-                name, name + "@test.com");
-        return jdbcTemplate.queryForObject(
-                "SELECT id FROM users ORDER BY id DESC LIMIT 1", Long.class);
-    }
-
-    private Long insertTheme(String name) {
-        jdbcTemplate.update(
-                "INSERT INTO theme(name, description, thumbnail_image_url) VALUES (?, '설명', 'https://thumbnail.url')",
-                name);
-        return jdbcTemplate.queryForObject(
-                "SELECT id FROM theme ORDER BY id DESC LIMIT 1", Long.class);
-    }
-
-    private Long insertTime(String startAt) {
-        jdbcTemplate.update("INSERT INTO reservation_time(start_at) VALUES (?)", startAt);
-        return jdbcTemplate.queryForObject(
-                "SELECT id FROM reservation_time ORDER BY id DESC LIMIT 1", Long.class);
-    }
-
-    private void insertReservation(Long userId, Long themeId, String date, Long timeId) {
-        jdbcTemplate.update(
-                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                userId, themeId, date, timeId);
-    }
 }

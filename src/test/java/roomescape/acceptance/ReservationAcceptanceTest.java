@@ -15,6 +15,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import roomescape.fixture.DbFixtures;
+import roomescape.fixture.Scenario;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -35,14 +36,12 @@ class ReservationAcceptanceTest {
 
     @Test
     void GET_reservations_mine_로그인_사용자의_예약만_조회한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-01", 1L);
-        insertReservation("다른사람", 1L, "2026-05-02", 1L);
-        insertReservation("브라운", 1L, "2026-05-03", 1L);
+        Scenario.reservation(jdbcTemplate).member("브라운").date("2026-05-01").save();
+        Scenario.ExistingReservation mine = Scenario.reservation(jdbcTemplate).member("브라운").date("2026-05-02").save();
+        Scenario.reservation(jdbcTemplate).member("다른사람").date("2026-05-03").save();
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, mine.bearer())
                 .when().get("/reservations/mine")
                 .then().log().all()
                 .statusCode(200)
@@ -61,13 +60,11 @@ class ReservationAcceptanceTest {
 
     @Test
     void GET_reservations_id_단건을_조회한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-06", 1L);
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").save();
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
-                .when().get("/reservations/1")
+                .header(AUTHORIZATION, reserved.bearer())
+                .when().get("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(200)
                 .body("name", equalTo("브라운"));
@@ -75,16 +72,14 @@ class ReservationAcceptanceTest {
 
     @Test
     void POST_reservations_예약을_생성한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertUser("브라운");
+        Scenario.BookableSlot slot = Scenario.bookableSlot(jdbcTemplate, "브라운");
         Map<String, Object> body = Map.of(
                 "date", "2026-05-08",
-                "themeId", 1,
-                "timeId", 1);
+                "themeId", slot.themeId(),
+                "timeId", slot.timeId());
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, slot.bearer())
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -95,8 +90,6 @@ class ReservationAcceptanceTest {
 
     @Test
     void POST_reservations_토큰이_없으면_401과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
         Map<String, Object> body = Map.of(
                 "date", "2026-05-08",
                 "themeId", 1,
@@ -113,18 +106,14 @@ class ReservationAcceptanceTest {
 
     @Test
     void POST_reservations_같은_날짜시간테마_중복이면_409과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("기존", 1L, "2026-05-08", 1L);
-        insertUser("브라운");
-
+        Scenario.ExistingReservation existing = Scenario.reservation(jdbcTemplate).member("기존").date("2026-05-08").save();
         Map<String, Object> body = Map.of(
                 "date", "2026-05-08",
-                "themeId", 1,
-                "timeId", 1);
+                "themeId", existing.themeId(),
+                "timeId", existing.timeId());
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -135,17 +124,14 @@ class ReservationAcceptanceTest {
 
     @Test
     void POST_reservations_과거_날짜_시간이면_422과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertUser("브라운");
-
+        Scenario.BookableSlot slot = Scenario.bookableSlot(jdbcTemplate, "브라운");
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
-                "themeId", 1,
-                "timeId", 1);
+                "themeId", slot.themeId(),
+                "timeId", slot.timeId());
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, slot.bearer())
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -156,16 +142,12 @@ class ReservationAcceptanceTest {
 
     @Test
     void POST_reservations_본문의_date가_형식_오류면_400과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertUser("브라운");
-
         String body = """
                 {"date":"abc","themeId":1,"timeId":1}
                 """;
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when().post("/reservations")
@@ -176,11 +158,10 @@ class ReservationAcceptanceTest {
 
     @Test
     void POST_reservations_본문_JSON_문법_오류면_400과_메시지를_반환한다() {
-        insertUser("브라운");
         String brokenBody = "{\"themeId\":1";
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .contentType(ContentType.JSON)
                 .body(brokenBody)
                 .when().post("/reservations")
@@ -191,10 +172,8 @@ class ReservationAcceptanceTest {
 
     @Test
     void GET_reservations_id_없는_id면_404과_메시지를_반환한다() {
-        insertUser("브라운");
-
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .when().get("/reservations/9999")
                 .then().log().all()
                 .statusCode(404)
@@ -203,22 +182,19 @@ class ReservationAcceptanceTest {
 
     @Test
     void PUT_reservations_id_본인의_예약을_변경한다() {
-        insertTheme(1L, "테마1");
-        insertTheme(2L, "테마2");
-        insertTime(1L, "10:00");
-        insertTime(2L, "11:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
-
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").date("2026-06-01").save();
+        long newThemeId = DbFixtures.insertTheme(jdbcTemplate, "테마2");
+        long newTimeId = DbFixtures.insertTime(jdbcTemplate, "11:00");
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
-                "themeId", 2,
-                "timeId", 2);
+                "themeId", newThemeId,
+                "timeId", newTimeId);
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, reserved.bearer())
                 .contentType(ContentType.JSON)
                 .body(body)
-                .when().put("/reservations/1")
+                .when().put("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(200)
                 .body("date", equalTo("2026-06-02"));
@@ -226,21 +202,17 @@ class ReservationAcceptanceTest {
 
     @Test
     void PUT_reservations_id_소유자_불일치면_403과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
-        insertUser("다른사람");
-
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").date("2026-06-01").save();
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
-                "themeId", 1,
-                "timeId", 1);
+                "themeId", reserved.themeId(),
+                "timeId", reserved.timeId());
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("다른사람"))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "다른사람"))
                 .contentType(ContentType.JSON)
                 .body(body)
-                .when().put("/reservations/1")
+                .when().put("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(403)
                 .body("message", equalTo("본인의 예약만 취소 혹은 변경 가능합니다."));
@@ -248,20 +220,17 @@ class ReservationAcceptanceTest {
 
     @Test
     void PUT_reservations_id_과거_예약을_변경하려_하면_422과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-01", 1L);
-
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").date("2026-05-01").save();
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
-                "themeId", 1,
-                "timeId", 1);
+                "themeId", reserved.themeId(),
+                "timeId", reserved.timeId());
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, reserved.bearer())
                 .contentType(ContentType.JSON)
                 .body(body)
-                .when().put("/reservations/1")
+                .when().put("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(422)
                 .body("message", equalTo("이미 지난 예약은 수정할 수 없습니다."));
@@ -269,20 +238,17 @@ class ReservationAcceptanceTest {
 
     @Test
     void PUT_reservations_id_새_일정이_과거이면_422과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
-
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").date("2026-06-01").save();
         Map<String, Object> body = Map.of(
                 "date", "2026-05-01",
-                "themeId", 1,
-                "timeId", 1);
+                "themeId", reserved.themeId(),
+                "timeId", reserved.timeId());
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, reserved.bearer())
                 .contentType(ContentType.JSON)
                 .body(body)
-                .when().put("/reservations/1")
+                .when().put("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(422)
                 .body("message", equalTo("예약 일정이 유효하지 않습니다. 예약 날짜와 시간은 현시간 이후여야 합니다."));
@@ -290,22 +256,20 @@ class ReservationAcceptanceTest {
 
     @Test
     void PUT_reservations_id_새_일정이_이미_예약된_슬롯이면_409과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertTime(2L, "11:00");
-        insertReservation("브라운", 1L, "2026-06-01", 1L);
-        insertReservation("다른사람", 1L, "2026-06-02", 2L);
-
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").date("2026-06-01").save();
+        long otherTimeId = DbFixtures.insertTime(jdbcTemplate, "11:00");
+        Scenario.reservation(jdbcTemplate)
+                .member("다른사람").onTheme(reserved.themeId()).onTime(otherTimeId).date("2026-06-02").save();
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
-                "themeId", 1,
-                "timeId", 2);
+                "themeId", reserved.themeId(),
+                "timeId", otherTimeId);
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, reserved.bearer())
                 .contentType(ContentType.JSON)
                 .body(body)
-                .when().put("/reservations/1")
+                .when().put("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(409)
                 .body("message", equalTo("해당 날짜·시간·테마에 이미 예약이 존재합니다. 다른 날짜·시간·테마를 선택해주세요."));
@@ -313,27 +277,22 @@ class ReservationAcceptanceTest {
 
     @Test
     void DELETE_reservations_id_본인의_예약을_취소한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-08", 1L);
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").save();
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
-                .when().delete("/reservations/1")
+                .header(AUTHORIZATION, reserved.bearer())
+                .when().delete("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(200);
     }
 
     @Test
     void DELETE_reservations_id_소유자_불일치면_403과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-06", 1L);
-        insertUser("다른사람");
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").save();
 
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("다른사람"))
-                .when().delete("/reservations/1")
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "다른사람"))
+                .when().delete("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(403)
                 .body("message", equalTo("본인의 예약만 취소 혹은 변경 가능합니다."));
@@ -341,10 +300,8 @@ class ReservationAcceptanceTest {
 
     @Test
     void DELETE_reservations_id_없는_id면_404과_메시지를_반환한다() {
-        insertUser("브라운");
-
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, memberBearer("브라운"))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .when().delete("/reservations/9999")
                 .then().log().all()
                 .statusCode(404)
@@ -353,48 +310,12 @@ class ReservationAcceptanceTest {
 
     @Test
     void DELETE_reservations_id_토큰이_없으면_401과_메시지를_반환한다() {
-        insertTheme(1L, "테마");
-        insertTime(1L, "10:00");
-        insertReservation("브라운", 1L, "2026-05-06", 1L);
+        Scenario.ExistingReservation reserved = Scenario.reservation(jdbcTemplate).member("브라운").save();
 
         RestAssured.given().log().all()
-                .when().delete("/reservations/1")
+                .when().delete("/reservations/" + reserved.reservationId())
                 .then().log().all()
                 .statusCode(401)
                 .body("message", equalTo("인증이 필요합니다. 로그인 후 이용해주세요."));
-    }
-
-    private String memberBearer(String name) {
-        return DbFixtures.memberBearer(jdbcTemplate, name);
-    }
-
-    private Long insertUser(String name) {
-        String username = name + "@test.com";
-        try {
-            jdbcTemplate.update(
-                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
-                    name, username);
-        } catch (org.springframework.dao.DuplicateKeyException ignored) {
-        }
-        return jdbcTemplate.queryForObject(
-                "SELECT id FROM users WHERE username = ?", Long.class, username);
-    }
-
-    private void insertTheme(Long id, String name) {
-        jdbcTemplate.update(
-                "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (?, ?, '설명', 'https://thumbnail.url')",
-                id, name);
-    }
-
-    private void insertTime(Long id, String startAt) {
-        jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (?, ?)", id, startAt);
-    }
-
-    private Long insertReservation(String name, Long themeId, String date, Long timeId) {
-        Long userId = insertUser(name);
-        jdbcTemplate.update(
-                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                userId, themeId, date, timeId);
-        return userId;
     }
 }

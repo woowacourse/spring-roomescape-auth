@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import roomescape.domain.PopularTheme;
 import roomescape.domain.Theme;
+import roomescape.fixture.DbFixtures;
 
 @JdbcTest
 @Import(ThemeJdbcRepository.class)
@@ -73,17 +74,17 @@ class ThemeJdbcRepositoryTest {
 
     @Test
     void findPopularThemes_예약수가_많은_순서대로_정렬된다() {
-        Long timeId = insertTime("10:00");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
         Long themeA = repository.save(new Theme(null, "A", "a", "u"));
         Long themeB = repository.save(new Theme(null, "B", "b", "u"));
         Long themeC = repository.save(new Theme(null, "C", "c", "u"));
 
-        insertReservation(themeA, timeId, "2026-05-01", "u1");
-        insertReservation(themeB, timeId, "2026-05-01", "u1");
-        insertReservation(themeB, timeId, "2026-05-02", "u2");
-        insertReservation(themeC, timeId, "2026-05-01", "u1");
-        insertReservation(themeC, timeId, "2026-05-02", "u2");
-        insertReservation(themeC, timeId, "2026-05-03", "u3");
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeA, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeB, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u2", themeB, "2026-05-02", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeC, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u2", themeC, "2026-05-02", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u3", themeC, "2026-05-03", timeId);
 
         List<PopularTheme> popular = repository.findPopularThemes(
                 LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 7), 10);
@@ -96,12 +97,12 @@ class ThemeJdbcRepositoryTest {
 
     @Test
     void findPopularThemes_예약수가_같으면_id_오름차순으로_정렬된다() {
-        Long timeId = insertTime("10:00");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
         Long themeA = repository.save(new Theme(null, "A", "a", "u"));
         Long themeB = repository.save(new Theme(null, "B", "b", "u"));
 
-        insertReservation(themeA, timeId, "2026-05-01", "u1");
-        insertReservation(themeB, timeId, "2026-05-01", "u1");
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeA, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeB, "2026-05-01", timeId);
 
         List<PopularTheme> popular = repository.findPopularThemes(
                 LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 7), 10);
@@ -112,11 +113,11 @@ class ThemeJdbcRepositoryTest {
 
     @Test
     void findPopularThemes_기간_밖_예약은_집계되지_않는다() {
-        Long timeId = insertTime("10:00");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
         Long themeId = repository.save(new Theme(null, "A", "a", "u"));
 
-        insertReservation(themeId, timeId, "2026-04-30", "u1");
-        insertReservation(themeId, timeId, "2026-05-08", "u2");
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeId, "2026-04-30", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u2", themeId, "2026-05-08", timeId);
 
         List<PopularTheme> popular = repository.findPopularThemes(
                 LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 7), 10);
@@ -126,39 +127,18 @@ class ThemeJdbcRepositoryTest {
 
     @Test
     void findPopularThemes_limit_만큼만_반환한다() {
-        Long timeId = insertTime("10:00");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
         Long themeA = repository.save(new Theme(null, "A", "a", "u"));
         Long themeB = repository.save(new Theme(null, "B", "b", "u"));
         Long themeC = repository.save(new Theme(null, "C", "c", "u"));
 
-        insertReservation(themeA, timeId, "2026-05-01", "u1");
-        insertReservation(themeB, timeId, "2026-05-01", "u1");
-        insertReservation(themeC, timeId, "2026-05-01", "u1");
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeA, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeB, "2026-05-01", timeId);
+        DbFixtures.insertReservation(jdbcTemplate, "u1", themeC, "2026-05-01", timeId);
 
         List<PopularTheme> popular = repository.findPopularThemes(
                 LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 7), 2);
 
         assertThat(popular).hasSize(2);
-    }
-
-    private Long insertTime(String startAt) {
-        jdbcTemplate.update("INSERT INTO reservation_time(start_at) VALUES (?)", startAt);
-        return jdbcTemplate.queryForObject(
-                "SELECT id FROM reservation_time ORDER BY id DESC LIMIT 1", Long.class);
-    }
-
-    private void insertReservation(Long themeId, Long timeId, String date, String username) {
-        String email = username + "@test.com";
-        try {
-            jdbcTemplate.update(
-                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
-                    username, email);
-        } catch (org.springframework.dao.DuplicateKeyException ignored) {
-        }
-        Long userId = jdbcTemplate.queryForObject(
-                "SELECT id FROM users WHERE username = ?", Long.class, email);
-        jdbcTemplate.update(
-                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, ?, ?, ?)",
-                userId, themeId, date, timeId);
     }
 }

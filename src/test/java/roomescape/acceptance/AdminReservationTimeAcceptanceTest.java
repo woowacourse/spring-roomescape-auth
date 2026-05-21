@@ -14,6 +14,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import roomescape.fixture.DbFixtures;
+import roomescape.fixture.Scenario;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -67,11 +68,11 @@ class AdminReservationTimeAcceptanceTest {
 
     @Test
     void DELETE_admin_times_id_시간을_삭제한다() {
-        jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (1, '10:00')");
+        long timeId = Scenario.timeNotInUse(jdbcTemplate);
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
-                .when().delete("/admin/times/1")
+                .when().delete("/admin/times/" + timeId)
                 .then().log().all()
                 .statusCode(200);
     }
@@ -88,19 +89,11 @@ class AdminReservationTimeAcceptanceTest {
 
     @Test
     void DELETE_admin_times_참조하는_예약이_존재하면_409과_메시지를_반환한다() {
-        jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (1, '10:00')");
-        jdbcTemplate.update(
-                "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (1, '테마', '설명', 'https://thumbnail.url')");
-        jdbcTemplate.update(
-                "INSERT INTO users(name, username, password, role) VALUES ('브라운', 'brown@test.com', 'hash', 'MEMBER')");
-        Long userId = jdbcTemplate.queryForObject(
-                "SELECT id FROM users ORDER BY id DESC LIMIT 1", Long.class);
-        jdbcTemplate.update(
-                "INSERT INTO reservation(user_id, theme_id, date, time_id) VALUES (?, 1, '2026-05-08', 1)", userId);
+        long timeId = Scenario.timeInUse(jdbcTemplate);
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
-                .when().delete("/admin/times/1")
+                .when().delete("/admin/times/" + timeId)
                 .then().log().all()
                 .statusCode(409)
                 .body("message", equalTo("예약이 존재하는 시간은 삭제할 수 없습니다."));

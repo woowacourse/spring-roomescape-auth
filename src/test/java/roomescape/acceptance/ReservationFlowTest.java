@@ -12,7 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import roomescape.fixture.DbFixtures;
+import roomescape.fixture.Scenario;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -31,22 +31,20 @@ class ReservationFlowTest {
 
     @Test
     void 예약_생성_후_해당_시간이_예약됨으로_변경된다() {
-        insertTheme(1L, "테마명");
-        insertReservationTime(1L, "10:00:00");
-        insertUser("브라운");
+        Scenario.BookableSlot slot = Scenario.bookableSlot(jdbcTemplate, "브라운");
 
         RestAssured.given().log().all()
-                .when().get("/themes/1/times?date=2026-05-08")
+                .when().get("/themes/" + slot.themeId() + "/times?date=2026-05-08")
                 .then().log().all()
                 .statusCode(200)
                 .body("times[0].isReserved", equalTo(false));
 
         Map<String, Object> params = Map.of(
                 "date", "2026-05-08",
-                "timeId", 1,
-                "themeId", 1);
+                "timeId", slot.timeId(),
+                "themeId", slot.themeId());
         RestAssured.given().log().all()
-                .header("Authorization", DbFixtures.memberBearer(jdbcTemplate, "브라운"))
+                .header("Authorization", slot.bearer())
                 .contentType(ContentType.JSON)
                 .body(params)
                 .when().post("/reservations")
@@ -54,27 +52,9 @@ class ReservationFlowTest {
                 .statusCode(201);
 
         RestAssured.given().log().all()
-                .when().get("/themes/1/times?date=2026-05-08")
+                .when().get("/themes/" + slot.themeId() + "/times?date=2026-05-08")
                 .then().log().all()
                 .statusCode(200)
                 .body("times[0].isReserved", equalTo(true));
-    }
-
-    private Long insertUser(String name) {
-        jdbcTemplate.update(
-                "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MEMBER')",
-                name, name + "@test.com");
-        return jdbcTemplate.queryForObject(
-                "SELECT id FROM users ORDER BY id DESC LIMIT 1", Long.class);
-    }
-
-    private void insertTheme(Long id, String name) {
-        jdbcTemplate.update(
-                "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (?, ?, '설명', 'https://thumbnail.url')",
-                id, name);
-    }
-
-    private void insertReservationTime(Long id, String startAt) {
-        jdbcTemplate.update("INSERT INTO reservation_time(id, start_at) VALUES (?, ?)", id, startAt);
     }
 }

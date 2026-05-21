@@ -72,12 +72,11 @@ class AdminThemeAcceptanceTest {
 
     @Test
     void DELETE_admin_themes_id_테마를_삭제한다() {
-        jdbcTemplate.update(
-                "INSERT INTO theme(id, name, description, thumbnail_image_url) VALUES (1, '공포', '무서움', 'https://thumbnail.url')");
+        long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
-                .when().delete("/admin/themes/1")
+                .when().delete("/admin/themes/" + themeId)
                 .then().log().all()
                 .statusCode(200);
     }
