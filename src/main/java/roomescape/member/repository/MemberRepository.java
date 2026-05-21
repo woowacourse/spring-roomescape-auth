@@ -9,6 +9,7 @@ import roomescape.member.domain.Member;
 import roomescape.member.domain.Role;
 
 import java.sql.PreparedStatement;
+import java.sql.Types;
 import java.util.Optional;
 
 @Repository
@@ -21,7 +22,7 @@ public class MemberRepository {
     }
 
     public Optional<Member> findByEmail(String email) {
-        String sql = "SELECT id, email, password, name, role " +
+        String sql = "SELECT id, email, password, name, role, store_id " +
                 "FROM member " +
                 "WHERE email = ?";
         return jdbcTemplate.query(sql, memberRowMapper(), email)
@@ -30,7 +31,7 @@ public class MemberRepository {
     }
 
     public Optional<Member> findById(Long id) {
-        String sql = "SELECT id, email, password, name, role " +
+        String sql = "SELECT id, email, password, name, role, store_id " +
                 "FROM member " +
                 "WHERE id = ?";
         return jdbcTemplate.query(sql, memberRowMapper(), id)
@@ -39,8 +40,8 @@ public class MemberRepository {
     }
 
     public Optional<Member> save(Member member) {
-        String sql = "INSERT INTO member (email, password, name, role) " +
-                "VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO member (email, password, name, role, store_id) " +
+                "VALUES (?, ?, ?, ?, ?)";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -49,6 +50,11 @@ public class MemberRepository {
             ps.setString(2, member.getPassword());
             ps.setString(3, member.getName());
             ps.setString(4, member.getRole().name());
+            if (member.getStoreId() == null) {
+                ps.setNull(5, Types.BIGINT);
+            } else {
+                ps.setLong(5, member.getStoreId());
+            }
             return ps;
         }, keyHolder);
 
@@ -62,7 +68,8 @@ public class MemberRepository {
                 rs.getString("name"),
                 rs.getString("email"),
                 rs.getString("password"),
-                Role.valueOf(rs.getString("role"))
+                Role.valueOf(rs.getString("role")),
+                rs.getObject("store_id", Long.class)
         );
     }
 }

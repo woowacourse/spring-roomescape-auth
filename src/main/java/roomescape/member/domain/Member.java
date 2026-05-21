@@ -6,17 +6,20 @@ public class Member {
     private final String password;
     private final String name;
     private final Role role;
+    private final Long storeId;
 
-    public Member(Long id, String name, String email, String password, Role role) {
+    public Member(Long id, String name, String email, String password, Role role, Long storeId) {
         validateName(name);
         validateEmail(email);
         validatePassword(password);
         validateRole(role);
+        validateManagerStore(role, storeId);
         this.id = id;
         this.name = name;
         this.email = email;
         this.password = password;
         this.role = role;
+        this.storeId = storeId;
     }
 
     private void validateEmail(String email) {
@@ -43,6 +46,12 @@ public class Member {
         }
     }
 
+    private void validateManagerStore(Role role, Long storeId) {
+        if (role == Role.ADMIN && storeId == null) {
+            throw new IllegalArgumentException("매니저는 소속 매장이 있어야 합니다.");
+        }
+    }
+
     public Long getId() {
         return id;
     }
@@ -63,11 +72,19 @@ public class Member {
         return role;
     }
 
+    public Long getStoreId() {
+        return storeId;
+    }
+
     public boolean isMatch(String password) {
         return password.equals(this.password);
     }
 
     public boolean isAdmin() {
         return this.role == Role.ADMIN;
+    }
+
+    public boolean isManagerOf(Long storeId) {
+        return isAdmin() && this.storeId != null && this.storeId.equals(storeId);
     }
 }

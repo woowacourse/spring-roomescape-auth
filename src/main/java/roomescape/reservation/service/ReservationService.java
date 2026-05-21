@@ -34,8 +34,8 @@ public class ReservationService {
         this.memberRepository = memberRepository;
     }
 
-    public List<Reservation> getReservations() {
-        return reservationRepository.findAll();
+    public List<Reservation> getReservationsByManager(LoginMemberInfo manager) {
+        return reservationRepository.findByManagerStoreId(manager.storeId());
     }
 
     @Transactional
@@ -56,11 +56,31 @@ public class ReservationService {
     }
 
     @Transactional
-    public void deleteReservation(Long id) {
-        if (!reservationRepository.existsById(id)) {
-            throw new BusinessException(ErrorCode.RESERVATION_NOT_FOUND);
-        }
+    public void deleteReservationByManager(LoginMemberInfo manager, Long id) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        reservation.validateManagedBy(manager.storeId());
         reservationRepository.deleteById(id);
+    }
+
+    @Transactional
+    public Reservation updateReservationByManager(LoginMemberInfo manager, Long id, LocalDate date, Long timeId) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        reservation.validateManagedBy(manager.storeId());
+        reservation.validateNotExpired(LocalDateTime.now());
+
+        ReservationTime newTime = reservationTimeRepository.findById(timeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_TIME_NOT_FOUND));
+        validatePastDateTime(date, newTime);
+
+        if (reservationRepository.existsByDateAndTimeIdAndThemeId(date, timeId, reservation.getTheme().getId())) {
+            throw new BusinessException(ErrorCode.RESERVATION_DUPLICATE);
+        }
+        reservationRepository.update(id, date, timeId);
+
+        return reservationRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
     }
 
     public List<Reservation> getMemberReservations(LoginMemberInfo loginMember) {

@@ -26,7 +26,8 @@ public class MemberService {
                 request.name(),
                 request.email(),
                 request.password(),
-                Role.NORMAL
+                Role.NORMAL,
+                null
         );
         return memberRepository.save(member)
                 .orElseThrow(() -> new IllegalStateException("회원 저장에 실패했습니다."));

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import roomescape.member.domain.Member;
 import roomescape.member.domain.Role;
 import roomescape.reservation.domain.Reservation;
+import roomescape.store.domain.Store;
 import roomescape.theme.domain.Theme;
 import roomescape.time.domain.ReservationTime;
 
@@ -20,6 +21,30 @@ import java.util.Optional;
 @Repository
 public class ReservationRepository {
 
+    private static final String SELECT_RESERVATION = """
+            SELECT r.id          AS reservation_id,
+                   r.date        AS reservation_date,
+                   m.id          AS member_id,
+                   m.email       AS member_email,
+                   m.password    AS member_password,
+                   m.name        AS member_name,
+                   m.role        AS member_role,
+                   m.store_id    AS member_store_id,
+                   t.id          AS time_id,
+                   t.start_at    AS time_start_at,
+                   th.id         AS theme_id,
+                   th.name       AS theme_name,
+                   th.description AS theme_description,
+                   th.thumbnail  AS theme_thumbnail,
+                   s.id          AS store_id,
+                   s.name        AS store_name
+            FROM reservation r
+            JOIN reservation_time t ON r.time_id = t.id
+            JOIN theme th ON r.theme_id = th.id
+            JOIN store s ON th.store_id = s.id
+            JOIN member m ON r.member_id = m.id
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public ReservationRepository(JdbcTemplate jdbcTemplate) {
@@ -27,26 +52,7 @@ public class ReservationRepository {
     }
 
     public List<Reservation> findAll() {
-        String sql = """
-                SELECT r.id          AS reservation_id,
-                       r.date        AS reservation_date,
-                       m.id          AS member_id,
-                       m.email       AS member_email,
-                       m.password    AS member_password,
-                       m.name        AS member_name,
-                       m.role        AS member_role,
-                       t.id          AS time_id,
-                       t.start_at    AS time_start_at,
-                       th.id    AS theme_id,
-                       th.name    AS theme_name,
-                       th.description    AS theme_description,
-                       th.thumbnail    AS theme_thumbnail
-                FROM reservation r
-                JOIN reservation_time t ON r.time_id = t.id
-                JOIN theme th ON r.theme_id = th.id
-                JOIN member m ON r.member_id = m.id
-                """;
-        return jdbcTemplate.query(sql, reservationRowsMapper());
+        return jdbcTemplate.query(SELECT_RESERVATION, reservationRowsMapper());
     }
 
     public Reservation save(Reservation reservation) {
@@ -100,53 +106,20 @@ public class ReservationRepository {
     }
 
     public Optional<Reservation> findById(Long id) {
-        String sql = """
-                SELECT r.id          AS reservation_id,
-                       r.date        AS reservation_date,
-                       m.id          AS member_id,
-                       m.email       AS member_email,
-                       m.password    AS member_password,
-                       m.name        AS member_name,
-                       m.role        AS member_role,
-                       t.id          AS time_id,
-                       t.start_at    AS time_start_at,
-                       th.id    AS theme_id,
-                       th.name    AS theme_name,
-                       th.description    AS theme_description,
-                       th.thumbnail    AS theme_thumbnail
-                FROM reservation r
-                JOIN reservation_time t ON r.time_id = t.id
-                JOIN theme th ON r.theme_id = th.id
-                JOIN member m ON r.member_id = m.id
-                WHERE r.id = ?
-                """;
+        String sql = SELECT_RESERVATION + " WHERE r.id = ?";
         return jdbcTemplate.query(sql, reservationRowsMapper(), id)
                 .stream()
                 .findFirst();
     }
 
     public List<Reservation> findByMemberId(Long memberId) {
-        String sql = """
-                SELECT r.id          AS reservation_id,
-                       r.date        AS reservation_date,
-                       m.id          AS member_id,
-                       m.email       AS member_email,
-                       m.password    AS member_password,
-                       m.name        AS member_name,
-                       m.role        AS member_role,
-                       t.id          AS time_id,
-                       t.start_at    AS time_start_at,
-                       th.id    AS theme_id,
-                       th.name    AS theme_name,
-                       th.description    AS theme_description,
-                       th.thumbnail    AS theme_thumbnail
-                FROM reservation r
-                JOIN reservation_time t ON r.time_id = t.id
-                JOIN theme th ON r.theme_id = th.id
-                JOIN member m ON r.member_id = m.id
-                WHERE m.id = ?
-                """;
+        String sql = SELECT_RESERVATION + " WHERE m.id = ?";
         return jdbcTemplate.query(sql, reservationRowsMapper(), memberId);
+    }
+
+    public List<Reservation> findByManagerStoreId(Long storeId) {
+        String sql = SELECT_RESERVATION + " WHERE s.id = ?";
+        return jdbcTemplate.query(sql, reservationRowsMapper(), storeId);
     }
 
     private RowMapper<Reservation> reservationRowsMapper() {
@@ -156,19 +129,27 @@ public class ReservationRepository {
                     LocalTime.parse(rs.getString("time_start_at"))
             );
 
+            Store store = new Store(
+                    rs.getLong("store_id"),
+                    rs.getString("store_name")
+            );
+
             Theme theme = new Theme(
                     rs.getLong("theme_id"),
                     rs.getString("theme_name"),
                     rs.getString("theme_description"),
-                    rs.getString("thumbnail")
+                    rs.getString("theme_thumbnail"),
+                    store
             );
 
+            Long memberStoreId = rs.getObject("member_store_id", Long.class);
             Member member = new Member(
                     rs.getLong("member_id"),
                     rs.getString("member_name"),
                     rs.getString("member_email"),
                     rs.getString("member_password"),
-                    Role.valueOf(rs.getString("member_role"))
+                    Role.valueOf(rs.getString("member_role")),
+                    memberStoreId
             );
 
             return new Reservation(

@@ -57,6 +57,16 @@ public class Reservation {
         }
     }
 
+    public void validateManagedBy(Long managerStoreId) {
+        if (managerStoreId == null || !this.theme.getStoreId().equals(managerStoreId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+    }
+
+    public Long getStoreId() {
+        return this.theme.getStoreId();
+    }
+
     public void validateNotExpired(LocalDateTime dateTime) {
         if (LocalDateTime.of(date, time.getStartAt()).isBefore(dateTime)) {
             throw new BusinessException(ErrorCode.RESERVATION_EXPIRED);

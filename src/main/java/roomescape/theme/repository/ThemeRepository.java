@@ -2,9 +2,11 @@ package roomescape.theme.repository;
 
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import roomescape.store.domain.Store;
 import roomescape.theme.domain.Theme;
 
 import java.sql.PreparedStatement;
@@ -22,7 +24,7 @@ public class ThemeRepository {
     }
 
     public Theme save(Theme theme) {
-        String sql = "INSERT INTO theme (name, description, thumbnail) VALUES (?,?,?)";
+        String sql = "INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?,?,?,?)";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -30,11 +32,12 @@ public class ThemeRepository {
             ps.setString(1, theme.getName());
             ps.setString(2, theme.getDescription());
             ps.setString(3, theme.getThumbnail());
+            ps.setLong(4, theme.getStoreId());
             return ps;
         }, keyHolder);
 
         long id = keyHolder.getKey().longValue();
-        return new Theme(id, theme.getName(), theme.getDescription(), theme.getThumbnail());
+        return new Theme(id, theme.getName(), theme.getDescription(), theme.getThumbnail(), theme.getStore());
     }
 
     public void remove(Long id) {
@@ -43,30 +46,31 @@ public class ThemeRepository {
     }
 
     public Optional<Theme> findById(Long themeId) {
-        String sql = "SELECT * FROM theme WHERE id = ?";
+        String sql = """
+                SELECT t.id AS theme_id, t.name AS theme_name, t.description AS theme_description,
+                       t.thumbnail AS theme_thumbnail,
+                       s.id AS store_id, s.name AS store_name
+                FROM theme t
+                JOIN store s ON t.store_id = s.id
+                WHERE t.id = ?
+                """;
         try {
-            Theme theme = jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
-                Long id = rs.getLong("id");
-                String name = rs.getString("name");
-                String description = rs.getString("description");
-                String thumbnail = rs.getString("thumbnail");
-
-                return new Theme(id, name, description, thumbnail);
-            }, themeId);
+            Theme theme = jdbcTemplate.queryForObject(sql, themeRowMapper(), themeId);
             return Optional.ofNullable(theme);
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
-
     }
 
     public List<Theme> findAll() {
-        String sql = "SELECT * FROM theme";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new Theme(
-                rs.getLong("id"),
-                rs.getString("name"),
-                rs.getString("description"),
-                rs.getString("thumbnail")));
+        String sql = """
+                SELECT t.id AS theme_id, t.name AS theme_name, t.description AS theme_description,
+                       t.thumbnail AS theme_thumbnail,
+                       s.id AS store_id, s.name AS store_name
+                FROM theme t
+                JOIN store s ON t.store_id = s.id
+                """;
+        return jdbcTemplate.query(sql, themeRowMapper());
     }
 
     public List<Long> findNotAvailableTimes(Long id, LocalDate date) {
@@ -81,19 +85,35 @@ public class ThemeRepository {
     }
 
     public List<Theme> findPopularThemes(LocalDate startDate, LocalDate endDate, int limit) {
-        String sql = "SELECT r.theme_id, t.name, t.description, t.thumbnail " +
-                "FROM reservation r " +
-                "JOIN theme t ON r.theme_id = t.id " +
-                "WHERE r.date BETWEEN ? AND ? " +
-                "GROUP BY r.theme_id " +
-                "ORDER BY count(r.theme_id) DESC, r.theme_id ASC " +
-                "LIMIT ?";
+        String sql = """
+                SELECT t.id AS theme_id, t.name AS theme_name, t.description AS theme_description,
+                       t.thumbnail AS theme_thumbnail,
+                       s.id AS store_id, s.name AS store_name
+                FROM reservation r
+                JOIN theme t ON r.theme_id = t.id
+                JOIN store s ON t.store_id = s.id
+                WHERE r.date BETWEEN ? AND ?
+                GROUP BY t.id, t.name, t.description, t.thumbnail, s.id, s.name
+                ORDER BY count(r.theme_id) DESC, t.id ASC
+                LIMIT ?
+                """;
 
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new Theme(
-                rs.getLong("theme_id"),
-                rs.getString("name"),
-                rs.getString("description"),
-                rs.getString("thumbnail")),
-                startDate, endDate, limit);
+        return jdbcTemplate.query(sql, themeRowMapper(), startDate, endDate, limit);
+    }
+
+    private RowMapper<Theme> themeRowMapper() {
+        return (rs, rowNum) -> {
+            Store store = new Store(
+                    rs.getLong("store_id"),
+                    rs.getString("store_name")
+            );
+            return new Theme(
+                    rs.getLong("theme_id"),
+                    rs.getString("theme_name"),
+                    rs.getString("theme_description"),
+                    rs.getString("theme_thumbnail"),
+                    store
+            );
+        };
     }
 }
