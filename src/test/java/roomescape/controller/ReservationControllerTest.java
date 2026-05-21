@@ -86,7 +86,8 @@ class ReservationControllerTest {
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
                 "themeId", 1,
-                "timeId", 1);
+                "timeId", 1,
+                "storeId", 1);
 
         mockMvc.perform(post("/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -103,7 +104,8 @@ class ReservationControllerTest {
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
                 "themeId", 1,
-                "timeId", 1);
+                "timeId", 1,
+                "storeId", 1);
 
         mockMvc.perform(post("/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -120,7 +122,8 @@ class ReservationControllerTest {
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
                 "themeId", 1,
-                "timeId", 1);
+                "timeId", 1,
+                "storeId", 1);
 
         mockMvc.perform(post("/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -303,12 +306,27 @@ class ReservationControllerTest {
         Map<String, Object> body = new HashMap<>();
         body.put("date", "2026-05-08");
         body.put("timeId", 1);
+        body.put("storeId", 1);
 
         mockMvc.perform(post("/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("themeId은(는) 필수 입력값입니다."));
+    }
+
+    @Test
+    void POST_reservations_본문의_storeId가_누락되면_400과_메시지를_반환한다() throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("date", "2026-05-08");
+        body.put("themeId", 1);
+        body.put("timeId", 1);
+
+        mockMvc.perform(post("/reservations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("storeId은(는) 필수 입력값입니다."));
     }
 
     @Test

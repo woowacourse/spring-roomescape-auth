@@ -6,6 +6,7 @@ import roomescape.domain.Password;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Role;
+import roomescape.domain.Store;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
 import roomescape.dto.reservation.CancelReservationCommand;
@@ -14,7 +15,17 @@ import roomescape.dto.reservation.UpdateReservationCommand;
 
 public final class Fixtures {
 
+    public static final long DEFAULT_STORE_ID = 1L;
+
     private Fixtures() {
+    }
+
+    public static Store store(String name) {
+        return new Store(null, name);
+    }
+
+    public static Store storeWithId(long id, String name) {
+        return new Store(id, name);
     }
 
     public static User member(String name) {
@@ -38,18 +49,27 @@ public final class Fixtures {
     }
 
     public static Reservation reservation(User user, Theme theme, LocalDate date, ReservationTime time) {
-        return new Reservation(null, user, theme, date, time);
+        return new Reservation(null, user, theme, date, time, storeWithId(DEFAULT_STORE_ID, "매장"));
     }
 
     public static Reservation sampleReservation(long id) {
         User user = memberWithId(1L, "브라운");
         Theme theme = new Theme(1L, "공포", "무서움", "https://thumbnail.url");
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        return new Reservation(id, user, theme, LocalDate.of(2026, 5, 6), time);
+        Store store = storeWithId(DEFAULT_STORE_ID, "매장");
+        return new Reservation(id, user, theme, LocalDate.of(2026, 5, 6), time, store);
+    }
+
+    public static Reservation reservationOf(long userId, long themeId, long timeId, long storeId, LocalDate date) {
+        User user = memberWithId(userId, "브라운");
+        Theme theme = new Theme(themeId, "테마", "설명", "https://thumbnail.url");
+        ReservationTime time = new ReservationTime(timeId, LocalTime.of(10, 0));
+        Store store = storeWithId(storeId, "매장");
+        return new Reservation(null, user, theme, date, time, store);
     }
 
     public static CreateReservationCommand createCommand(long userId, long themeId, LocalDate date, long timeId) {
-        return new CreateReservationCommand(userId, themeId, date, timeId);
+        return new CreateReservationCommand(userId, themeId, date, timeId, DEFAULT_STORE_ID);
     }
 
     public static UpdateReservationCommand updateCommand(

@@ -21,6 +21,7 @@ import roomescape.exception.ResourceNotFoundException;
 import roomescape.fixture.Fixtures;
 import roomescape.repository.fake.FakeReservationRepository;
 import roomescape.repository.fake.FakeReservationTimeRepository;
+import roomescape.repository.fake.FakeStoreRepository;
 import roomescape.repository.fake.FakeThemeRepository;
 import roomescape.repository.fake.FakeUserRepository;
 
@@ -30,6 +31,7 @@ class ReservationServiceTest {
     private FakeReservationTimeRepository reservationTimeRepository;
     private FakeThemeRepository themeRepository;
     private FakeUserRepository userRepository;
+    private FakeStoreRepository storeRepository;
     private ReservationService service;
 
     @BeforeEach
@@ -38,8 +40,10 @@ class ReservationServiceTest {
         reservationTimeRepository = new FakeReservationTimeRepository();
         themeRepository = new FakeThemeRepository(reservationRepository);
         userRepository = new FakeUserRepository();
+        storeRepository = new FakeStoreRepository();
+        storeRepository.save(Fixtures.store("매장"));
         service = new ReservationService(reservationRepository, themeRepository, reservationTimeRepository,
-                userRepository, new TestClockConfig().timeProvider());
+                userRepository, storeRepository, new TestClockConfig().timeProvider());
     }
 
     @Test

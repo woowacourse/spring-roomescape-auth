@@ -42,7 +42,8 @@ class ReservationFlowTest {
         Map<String, Object> params = Map.of(
                 "date", "2026-05-08",
                 "timeId", slot.timeId(),
-                "themeId", slot.themeId());
+                "themeId", slot.themeId(),
+                "storeId", slot.storeId());
         RestAssured.given().log().all()
                 .header("Authorization", slot.bearer())
                 .contentType(ContentType.JSON)

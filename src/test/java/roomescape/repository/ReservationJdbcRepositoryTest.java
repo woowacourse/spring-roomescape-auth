@@ -10,13 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import roomescape.domain.Password;
 import roomescape.domain.Reservation;
-import roomescape.domain.ReservationTime;
-import roomescape.domain.Role;
-import roomescape.domain.Theme;
-import roomescape.domain.User;
 import roomescape.fixture.DbFixtures;
+import roomescape.fixture.Fixtures;
 
 @JdbcTest
 @Import(ReservationJdbcRepository.class)
@@ -33,12 +29,10 @@ class ReservationJdbcRepositoryTest {
         Long userId = DbFixtures.insertMember(jdbcTemplate, "브라운");
         Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
         Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
-        User user = new User("brown@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(userId);
-        Reservation reservation = new Reservation(
-                null, user, new Theme(themeId, "공포", "설명", "https://thumbnail.url"),
-                LocalDate.of(2026, 5, 6), new ReservationTime(timeId, LocalTime.of(10, 0)));
+        Long storeId = DbFixtures.insertStore(jdbcTemplate, "매장");
 
-        Long id = repository.save(reservation);
+        Long id = repository.save(
+                Fixtures.reservationOf(userId, themeId, timeId, storeId, LocalDate.of(2026, 5, 6)));
 
         assertThat(id).isPositive();
     }
@@ -92,13 +86,11 @@ class ReservationJdbcRepositoryTest {
         Long time1 = DbFixtures.insertTime(jdbcTemplate, "10:00");
         Long time2 = DbFixtures.insertTime(jdbcTemplate, "11:00");
         Long reservationId = DbFixtures.insertReservation(jdbcTemplate, userId, themeA, "2026-06-01", time1);
-        User user = new User("brown@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(userId);
+        Long storeId = DbFixtures.defaultStoreId(jdbcTemplate);
 
-        int affected = repository.update(new Reservation(
-                reservationId, user,
-                new Theme(themeB, "B", "설명", "https://thumbnail.url"),
-                LocalDate.of(2026, 6, 2),
-                new ReservationTime(time2, LocalTime.of(11, 0))));
+        int affected = repository.update(
+                Fixtures.reservationOf(userId, themeB, time2, storeId, LocalDate.of(2026, 6, 2))
+                        .withId(reservationId));
 
         assertThat(affected).isEqualTo(1);
         Reservation found = repository.findById(reservationId).orElseThrow();

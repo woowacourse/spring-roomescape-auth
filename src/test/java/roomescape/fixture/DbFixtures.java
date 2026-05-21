@@ -1,6 +1,7 @@
 package roomescape.fixture;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,13 +52,23 @@ public final class DbFixtures {
         return insertAndReturnKey(jdbc, "reservation_time", Map.of("start_at", startAt));
     }
 
+    public static long insertStore(JdbcTemplate jdbc, String name) {
+        return insertAndReturnKey(jdbc, "store", Map.of("name", name));
+    }
+
+    public static long defaultStoreId(JdbcTemplate jdbc) {
+        List<Long> ids = jdbc.queryForList("SELECT id FROM store ORDER BY id LIMIT 1", Long.class);
+        return ids.isEmpty() ? insertStore(jdbc, "기본매장") : ids.get(0);
+    }
+
     public static long insertReservation(JdbcTemplate jdbc, String name, long themeId, String date, long timeId) {
         return insertReservation(jdbc, insertMember(jdbc, name), themeId, date, timeId);
     }
 
     public static long insertReservation(JdbcTemplate jdbc, long userId, long themeId, String date, long timeId) {
         return insertAndReturnKey(jdbc, "reservation", Map.of(
-                "user_id", userId, "theme_id", themeId, "date", LocalDate.parse(date), "time_id", timeId));
+                "user_id", userId, "theme_id", themeId, "date", LocalDate.parse(date), "time_id", timeId,
+                "store_id", defaultStoreId(jdbc)));
     }
 
     public static String memberBearer(JdbcTemplate jdbc, String name) {

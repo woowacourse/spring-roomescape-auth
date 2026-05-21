@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,14 +16,9 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import roomescape.domain.Password;
-import roomescape.domain.Reservation;
-import roomescape.domain.ReservationTime;
-import roomescape.domain.Role;
-import roomescape.domain.Theme;
-import roomescape.domain.User;
 import roomescape.dto.reservation.ReservationResponses;
 import roomescape.exception.ResourceNotFoundException;
+import roomescape.fixture.Fixtures;
 import roomescape.infrastructure.AdminAuthorizationInterceptor;
 import roomescape.infrastructure.LoginCheckInterceptor;
 import roomescape.infrastructure.LoginUserArgumentResolver;
@@ -47,7 +40,7 @@ class AdminReservationControllerTest {
     @Test
     void GET_admin_reservations_서비스가_반환한_목록과_hasNext를_그대로_응답한다() throws Exception {
         given(reservationService.getReservations(0, 20, null))
-                .willReturn(ReservationResponses.of(List.of(sampleReservation(1L)), false));
+                .willReturn(ReservationResponses.of(List.of(Fixtures.sampleReservation(1L)), false));
 
         mockMvc.perform(get("/admin/reservations"))
                 .andExpect(status().isOk())
@@ -71,7 +64,7 @@ class AdminReservationControllerTest {
     @Test
     void GET_admin_reservations_name_쿼리_파라미터가_있으면_서비스에_위임한다() throws Exception {
         given(reservationService.getReservations(0, 20, "브라운"))
-                .willReturn(ReservationResponses.of(List.of(sampleReservation(1L)), false));
+                .willReturn(ReservationResponses.of(List.of(Fixtures.sampleReservation(1L)), false));
 
         mockMvc.perform(get("/admin/reservations?name=브라운"))
                 .andExpect(status().isOk())
@@ -124,12 +117,5 @@ class AdminReservationControllerTest {
         mockMvc.perform(delete("/admin/reservations/9999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("예약을(를) 찾을 수 없습니다. id=9999"));
-    }
-
-    private Reservation sampleReservation(Long id) {
-        User user = new User("u@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(1L);
-        Theme theme = new Theme(1L, "공포", "무서움", "https://thumbnail.url");
-        ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        return new Reservation(id, user, theme, LocalDate.of(2026, 5, 6), time);
     }
 }

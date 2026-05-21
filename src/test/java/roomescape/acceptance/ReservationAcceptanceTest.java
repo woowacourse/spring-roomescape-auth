@@ -76,7 +76,8 @@ class ReservationAcceptanceTest {
         Map<String, Object> body = Map.of(
                 "date", "2026-05-08",
                 "themeId", slot.themeId(),
-                "timeId", slot.timeId());
+                "timeId", slot.timeId(),
+                "storeId", slot.storeId());
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, slot.bearer())
@@ -110,7 +111,8 @@ class ReservationAcceptanceTest {
         Map<String, Object> body = Map.of(
                 "date", "2026-05-08",
                 "themeId", existing.themeId(),
-                "timeId", existing.timeId());
+                "timeId", existing.timeId(),
+                "storeId", DbFixtures.defaultStoreId(jdbcTemplate));
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
@@ -128,7 +130,8 @@ class ReservationAcceptanceTest {
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
                 "themeId", slot.themeId(),
-                "timeId", slot.timeId());
+                "timeId", slot.timeId(),
+                "storeId", slot.storeId());
 
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, slot.bearer())

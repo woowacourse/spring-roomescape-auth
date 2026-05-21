@@ -25,8 +25,9 @@ public final class Scenario {
     public static BookableSlot bookableSlot(JdbcTemplate jdbc, String member) {
         long themeId = DbFixtures.insertTheme(jdbc, "테마");
         long timeId = DbFixtures.insertTime(jdbc, "10:00");
+        long storeId = DbFixtures.insertStore(jdbc, "매장");
         long userId = DbFixtures.insertMember(jdbc, member);
-        return new BookableSlot(themeId, timeId, member, bearer(userId, member));
+        return new BookableSlot(themeId, timeId, storeId, member, bearer(userId, member));
     }
 
     public static long timeInUse(JdbcTemplate jdbc) {
@@ -50,7 +51,7 @@ public final class Scenario {
         return AuthTestSupport.bearer(userId, member + "@test.com", Role.MEMBER);
     }
 
-    public record BookableSlot(long themeId, long timeId, String member, String bearer) {
+    public record BookableSlot(long themeId, long timeId, long storeId, String member, String bearer) {
     }
 
     public record ExistingReservation(long reservationId, long themeId, long timeId, long userId,
