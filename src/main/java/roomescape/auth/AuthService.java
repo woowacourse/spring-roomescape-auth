@@ -24,7 +24,7 @@ public class AuthService {
         Member member = memberRepository.findByEmail(request.email())
                 .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE));
 
-        if (!member.getPassword().equals(request.password())) {
+        if (!member.matchesPassword(request.password())) {
             throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
         }
 

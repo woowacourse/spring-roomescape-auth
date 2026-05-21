@@ -11,12 +11,12 @@ import roomescape.time.ReservationTime;
 
 public class Reservation {
 
-    private Long id;
+    private final Long id;
     private final Member member;
     private final Theme theme;
     private final LocalDate date;
     private final ReservationTime time;
-    private LocalDateTime deletedAt;
+    private final LocalDateTime deletedAt;
 
     public Reservation(Long id, Member member, Theme theme, LocalDate date, ReservationTime time,
                        LocalDateTime deletedAt) {
@@ -30,10 +30,12 @@ public class Reservation {
 
     public Reservation(Member member, Theme theme, LocalDate date, ReservationTime time, LocalDateTime now) {
         validateNotPast(date, time, now);
+        this.id = null;
         this.member = member;
         this.theme = theme;
         this.date = date;
         this.time = time;
+        this.deletedAt = null;
     }
 
     public Long getId() {

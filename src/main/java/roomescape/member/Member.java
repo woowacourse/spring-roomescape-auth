@@ -39,4 +39,8 @@ public class Member {
     public boolean isManager() {
         return role == Role.MANAGER;
     }
+
+    public boolean matchesPassword(String password) {
+        return this.password.equals(password);
+    }
 }
