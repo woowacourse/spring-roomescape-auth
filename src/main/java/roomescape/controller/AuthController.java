@@ -8,10 +8,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.LoginMember;
 import roomescape.auth.SessionConstants;
 import roomescape.controller.dto.LoginMemberResponse;
 import roomescape.controller.dto.LoginRequest;
+import roomescape.controller.dto.LoginResponse;
 import roomescape.domain.Member;
 import roomescape.service.AuthService;
 
@@ -19,18 +21,21 @@ import roomescape.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
+    private final JwtTokenProvider tokenProvider;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, JwtTokenProvider tokenProvider) {
         this.authService = authService;
+        this.tokenProvider = tokenProvider;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginMemberResponse> login(@RequestBody LoginRequest request,
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request,
             HttpServletRequest httpRequest) {
         Member member = authService.login(request);
         HttpSession session = httpRequest.getSession(true);
         session.setAttribute(SessionConstants.LOGIN_MEMBER_ID, member.getId());
-        return ResponseEntity.ok(LoginMemberResponse.from(member));
+        String accessToken = tokenProvider.createToken(member.getId());
+        return ResponseEntity.ok(LoginResponse.of(accessToken, member));
     }
 
     @PostMapping("/logout")
