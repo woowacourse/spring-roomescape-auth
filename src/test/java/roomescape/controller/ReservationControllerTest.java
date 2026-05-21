@@ -1,7 +1,6 @@
 package roomescape.controller;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
@@ -14,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,18 +25,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import roomescape.domain.Password;
-import roomescape.domain.Reservation;
-import roomescape.domain.ReservationTime;
-import roomescape.domain.Role;
-import roomescape.domain.Theme;
-import roomescape.domain.User;
-import roomescape.dto.reservation.CreateReservationRequest;
+import roomescape.dto.reservation.CreateReservationCommand;
 import roomescape.dto.reservation.ReservationResponses;
-import roomescape.dto.reservation.UpdateReservationRequest;
+import roomescape.dto.reservation.UpdateReservationCommand;
 import roomescape.exception.DuplicateReservationException;
 import roomescape.exception.PastDateTimeReservationException;
 import roomescape.exception.ReservationOwnerMismatchException;
+import roomescape.fixture.Fixtures;
 import roomescape.infrastructure.AdminAuthorizationInterceptor;
 import roomescape.infrastructure.LoginCheckInterceptor;
 import roomescape.infrastructure.LoginUserArgumentResolver;
@@ -50,7 +42,7 @@ import roomescape.service.ReservationService;
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                 classes = {WebConfig.class, LoginCheckInterceptor.class,
                         AdminAuthorizationInterceptor.class, LoginUserArgumentResolver.class}))
-@Import(LoginUserTestResolverConfig.class)
+@Import(LoginUserIdTestResolverConfig.class)
 class ReservationControllerTest {
 
     @Autowired
@@ -65,7 +57,7 @@ class ReservationControllerTest {
     @Test
     void GET_reservations_mine_로그인_사용자의_예약_목록을_응답한다() throws Exception {
         given(reservationService.getMyReservations(1L))
-                .willReturn(ReservationResponses.of(List.of(sampleReservation(1L)), false));
+                .willReturn(ReservationResponses.of(List.of(Fixtures.sampleReservation(1L)), false));
 
         mockMvc.perform(get("/reservations/mine"))
                 .andExpect(status().isOk())
@@ -78,7 +70,7 @@ class ReservationControllerTest {
 
     @Test
     void GET_reservations_id_단건을_응답한다() throws Exception {
-        given(reservationService.getReservation(1L)).willReturn(sampleReservation(1L));
+        given(reservationService.getReservation(1L)).willReturn(Fixtures.sampleReservation(1L));
 
         mockMvc.perform(get("/reservations/1"))
                 .andExpect(status().isOk())
@@ -88,8 +80,8 @@ class ReservationControllerTest {
 
     @Test
     void POST_reservations_생성된_id를_Location_헤더에_담아_201을_반환한다() throws Exception {
-        given(reservationService.createReservation(any(User.class), any(CreateReservationRequest.class)))
-                .willReturn(sampleReservation(7L));
+        given(reservationService.createReservation(any(CreateReservationCommand.class)))
+                .willReturn(Fixtures.sampleReservation(7L));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
@@ -106,7 +98,7 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_서비스가_DuplicateReservationException을_던지면_409과_메시지를_반환한다() throws Exception {
         willThrow(new DuplicateReservationException())
-                .given(reservationService).createReservation(any(User.class), any(CreateReservationRequest.class));
+                .given(reservationService).createReservation(any(CreateReservationCommand.class));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
@@ -123,7 +115,7 @@ class ReservationControllerTest {
     @Test
     void POST_reservations_서비스가_PastDateTimeReservationException을_던지면_422_와_메시지를_반환한다() throws Exception {
         willThrow(new PastDateTimeReservationException())
-                .given(reservationService).createReservation(any(User.class), any(CreateReservationRequest.class));
+                .given(reservationService).createReservation(any(CreateReservationCommand.class));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-05-06",
@@ -163,13 +155,13 @@ class ReservationControllerTest {
         mockMvc.perform(delete("/reservations/3"))
                 .andExpect(status().isOk());
 
-        verify(reservationService).cancelOwnReservation(3L, 1L);
+        verify(reservationService).cancelOwnReservation(Fixtures.cancelCommand(3L, 1L));
     }
 
     @Test
     void DELETE_reservations_id_서비스가_ResourceNotFoundException을_던지면_404과_메시지를_반환한다() throws Exception {
         willThrow(new roomescape.exception.ResourceNotFoundException("예약", 9999L))
-                .given(reservationService).cancelOwnReservation(9999L, 1L);
+                .given(reservationService).cancelOwnReservation(Fixtures.cancelCommand(9999L, 1L));
 
         mockMvc.perform(delete("/reservations/9999"))
                 .andExpect(status().isNotFound())
@@ -179,7 +171,7 @@ class ReservationControllerTest {
     @Test
     void DELETE_reservations_id_소유자_불일치면_403과_메시지를_반환한다() throws Exception {
         willThrow(new ReservationOwnerMismatchException())
-                .given(reservationService).cancelOwnReservation(1L, 1L);
+                .given(reservationService).cancelOwnReservation(Fixtures.cancelCommand(1L, 1L));
 
         mockMvc.perform(delete("/reservations/1"))
                 .andExpect(status().isForbidden())
@@ -188,8 +180,8 @@ class ReservationControllerTest {
 
     @Test
     void PUT_reservations_id_200을_반환하고_로그인_사용자로_서비스에_위임한다() throws Exception {
-        given(reservationService.updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class)))
-                .willReturn(sampleReservation(1L));
+        given(reservationService.updateOwnReservation(any(UpdateReservationCommand.class)))
+                .willReturn(Fixtures.sampleReservation(1L));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
@@ -202,13 +194,13 @@ class ReservationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
 
-        verify(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
+        verify(reservationService).updateOwnReservation(any(UpdateReservationCommand.class));
     }
 
     @Test
     void PUT_reservations_id_서비스가_ReservationOwnerMismatchException을_던지면_403과_메시지를_반환한다() throws Exception {
         willThrow(new ReservationOwnerMismatchException())
-                .given(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
+                .given(reservationService).updateOwnReservation(any(UpdateReservationCommand.class));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
@@ -225,7 +217,7 @@ class ReservationControllerTest {
     @Test
     void PUT_reservations_id_서비스가_PastDateTimeReservationException을_던지면_422과_메시지를_반환한다() throws Exception {
         willThrow(new PastDateTimeReservationException())
-                .given(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
+                .given(reservationService).updateOwnReservation(any(UpdateReservationCommand.class));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-05-01",
@@ -242,7 +234,7 @@ class ReservationControllerTest {
     @Test
     void PUT_reservations_id_서비스가_DuplicateReservationException을_던지면_409과_메시지를_반환한다() throws Exception {
         willThrow(new DuplicateReservationException())
-                .given(reservationService).updateOwnReservation(eq(1L), eq(1L), any(UpdateReservationRequest.class));
+                .given(reservationService).updateOwnReservation(any(UpdateReservationCommand.class));
 
         Map<String, Object> body = Map.of(
                 "date", "2026-06-02",
@@ -328,12 +320,5 @@ class ReservationControllerTest {
                         .content(brokenBody))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("요청 본문 형식이 올바르지 않습니다."));
-    }
-
-    private Reservation sampleReservation(Long id) {
-        User user = new User("u@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(1L);
-        Theme theme = new Theme(1L, "공포", "무서움", "https://thumbnail.url");
-        ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        return new Reservation(id, user, theme, LocalDate.of(2026, 5, 6), time);
     }
 }

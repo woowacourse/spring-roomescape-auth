@@ -12,7 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import roomescape.domain.Role;
+import roomescape.fixture.DbFixtures;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -46,7 +46,7 @@ class ReservationFlowTest {
                 "timeId", 1,
                 "themeId", 1);
         RestAssured.given().log().all()
-                .header("Authorization", AuthTestSupport.bearer("브라운@test.com", Role.MEMBER))
+                .header("Authorization", DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .contentType(ContentType.JSON)
                 .body(params)
                 .when().post("/reservations")

@@ -14,14 +14,13 @@ import roomescape.domain.ReservationTime;
 import roomescape.domain.Role;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
-import roomescape.dto.reservation.CreateReservationRequest;
 import roomescape.dto.reservation.ReservationResponses;
-import roomescape.dto.reservation.UpdateReservationRequest;
 import roomescape.exception.DuplicateReservationException;
 import roomescape.exception.PastDateTimeReservationException;
 import roomescape.exception.PastReservationModificationException;
 import roomescape.exception.ReservationOwnerMismatchException;
 import roomescape.exception.ResourceNotFoundException;
+import roomescape.fixture.Fixtures;
 import roomescape.repository.fake.FakeReservationRepository;
 import roomescape.repository.fake.FakeReservationTimeRepository;
 import roomescape.repository.fake.FakeThemeRepository;
@@ -42,7 +41,7 @@ class ReservationServiceTest {
         themeRepository = new FakeThemeRepository(reservationRepository);
         userRepository = new FakeUserRepository();
         service = new ReservationService(reservationRepository, themeRepository, reservationTimeRepository,
-                new TestClockConfig().timeProvider());
+                userRepository, new TestClockConfig().timeProvider());
     }
 
     @Test
@@ -50,10 +49,8 @@ class ReservationServiceTest {
         User brown = buildUser("브라운");
         Long themeId = themeRepository.save(new Theme(null, "공포", "무서움", "https://thumbnail.url"));
         Long timeId = reservationTimeRepository.save(new ReservationTime(null, LocalTime.of(10, 0)));
-        CreateReservationRequest request = new CreateReservationRequest(
-                themeId, LocalDate.of(2026, 5, 8), timeId);
-
-        Reservation created = service.createReservation(brown, request);
+        Reservation created = service.createReservation(
+                Fixtures.createCommand(brown.getId(), themeId, LocalDate.of(2026, 5, 8), timeId));
 
         assertThat(created.getId()).isPositive();
         assertThat(created.getUser().getName()).isEqualTo("브라운");
@@ -68,8 +65,8 @@ class ReservationServiceTest {
         Long themeId = themeRepository.save(new Theme(null, "공포", "무서움", "https://thumbnail.url"));
         Long timeId = reservationTimeRepository.save(new ReservationTime(null, LocalTime.of(11, 0)));
 
-        assertThatThrownBy(() -> service.createReservation(brown, new CreateReservationRequest(
-                themeId, LocalDate.of(2026, 5, 5), timeId)))
+        assertThatThrownBy(() -> service.createReservation(
+                Fixtures.createCommand(brown.getId(), themeId, LocalDate.of(2026, 5, 5), timeId)))
                 .isInstanceOf(PastDateTimeReservationException.class)
                 .hasMessage("예약 일정이 유효하지 않습니다. 예약 날짜와 시간은 현시간 이후여야 합니다.");
     }
@@ -80,11 +77,11 @@ class ReservationServiceTest {
         User other = buildUser("다른사람");
         Long themeId = themeRepository.save(new Theme(null, "공포", "무서움", "https://thumbnail.url"));
         Long timeId = reservationTimeRepository.save(new ReservationTime(null, LocalTime.of(10, 0)));
-        service.createReservation(brown, new CreateReservationRequest(
-                themeId, LocalDate.of(2026, 5, 8), timeId));
+        service.createReservation(
+                Fixtures.createCommand(brown.getId(), themeId, LocalDate.of(2026, 5, 8), timeId));
 
-        assertThatThrownBy(() -> service.createReservation(other, new CreateReservationRequest(
-                themeId, LocalDate.of(2026, 5, 8), timeId)))
+        assertThatThrownBy(() -> service.createReservation(
+                Fixtures.createCommand(other.getId(), themeId, LocalDate.of(2026, 5, 8), timeId)))
                 .isInstanceOf(DuplicateReservationException.class)
                 .hasMessage("해당 날짜·시간·테마에 이미 예약이 존재합니다. 다른 날짜·시간·테마를 선택해주세요.");
     }
@@ -94,8 +91,8 @@ class ReservationServiceTest {
         User brown = buildUser("브라운");
         Long timeId = reservationTimeRepository.save(new ReservationTime(null, LocalTime.of(10, 0)));
 
-        assertThatThrownBy(() -> service.createReservation(brown, new CreateReservationRequest(
-                9999L, LocalDate.of(2026, 5, 8), timeId)))
+        assertThatThrownBy(() -> service.createReservation(
+                Fixtures.createCommand(brown.getId(), 9999L, LocalDate.of(2026, 5, 8), timeId)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("테마")
                 .hasMessageContaining("9999");
@@ -106,8 +103,8 @@ class ReservationServiceTest {
         User brown = buildUser("브라운");
         Long themeId = themeRepository.save(new Theme(null, "공포", "무서움", "https://thumbnail.url"));
 
-        assertThatThrownBy(() -> service.createReservation(brown, new CreateReservationRequest(
-                themeId, LocalDate.of(2026, 5, 8), 9999L)))
+        assertThatThrownBy(() -> service.createReservation(
+                Fixtures.createCommand(brown.getId(), themeId, LocalDate.of(2026, 5, 8), 9999L)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("예약 시간")
                 .hasMessageContaining("9999");
@@ -227,7 +224,7 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 5, 8)));
 
-        assertThatThrownBy(() -> service.cancelOwnReservation(reservationId, other.getId()))
+        assertThatThrownBy(() -> service.cancelOwnReservation(Fixtures.cancelCommand(reservationId, other.getId())))
                 .isInstanceOf(ReservationOwnerMismatchException.class);
         assertThat(reservationRepository.findById(reservationId)).isPresent();
     }
@@ -236,7 +233,7 @@ class ReservationServiceTest {
     void cancelOwnReservation_없는_id이면_ResourceNotFoundException() {
         User brown = buildUser("브라운");
 
-        assertThatThrownBy(() -> service.cancelOwnReservation(9999L, brown.getId()))
+        assertThatThrownBy(() -> service.cancelOwnReservation(Fixtures.cancelCommand(9999L, brown.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -248,7 +245,7 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 5, 1)));
 
-        assertThatThrownBy(() -> service.cancelOwnReservation(reservationId, brown.getId()))
+        assertThatThrownBy(() -> service.cancelOwnReservation(Fixtures.cancelCommand(reservationId, brown.getId())))
                 .isInstanceOf(PastReservationModificationException.class);
         assertThat(reservationRepository.findById(reservationId)).isPresent();
     }
@@ -263,8 +260,8 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 6, 1)));
 
-        Reservation updated = service.updateOwnReservation(reservationId, brown.getId(),
-                new UpdateReservationRequest(themeId2, LocalDate.of(2026, 6, 2), timeId2));
+        Reservation updated = service.updateOwnReservation(
+                Fixtures.updateCommand(reservationId, brown.getId(), themeId2, LocalDate.of(2026, 6, 2), timeId2));
 
         assertThat(updated.getDate()).isEqualTo(LocalDate.of(2026, 6, 2));
         assertThat(updated.getTheme().getId()).isEqualTo(themeId2);
@@ -280,8 +277,8 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 6, 1)));
 
-        assertThatThrownBy(() -> service.updateOwnReservation(reservationId, other.getId(),
-                new UpdateReservationRequest(themeId, LocalDate.of(2026, 6, 2), timeId)))
+        assertThatThrownBy(() -> service.updateOwnReservation(
+                Fixtures.updateCommand(reservationId, other.getId(), themeId, LocalDate.of(2026, 6, 2), timeId)))
                 .isInstanceOf(ReservationOwnerMismatchException.class);
     }
 
@@ -293,8 +290,8 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 5, 1)));
 
-        assertThatThrownBy(() -> service.updateOwnReservation(reservationId, brown.getId(),
-                new UpdateReservationRequest(themeId, LocalDate.of(2026, 6, 2), timeId)))
+        assertThatThrownBy(() -> service.updateOwnReservation(
+                Fixtures.updateCommand(reservationId, brown.getId(), themeId, LocalDate.of(2026, 6, 2), timeId)))
                 .isInstanceOf(PastReservationModificationException.class);
     }
 
@@ -306,8 +303,8 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 6, 1)));
 
-        assertThatThrownBy(() -> service.updateOwnReservation(reservationId, brown.getId(),
-                new UpdateReservationRequest(themeId, LocalDate.of(2026, 5, 1), timeId)))
+        assertThatThrownBy(() -> service.updateOwnReservation(
+                Fixtures.updateCommand(reservationId, brown.getId(), themeId, LocalDate.of(2026, 5, 1), timeId)))
                 .isInstanceOf(PastDateTimeReservationException.class);
     }
 
@@ -322,8 +319,8 @@ class ReservationServiceTest {
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 6, 1)));
         reservationRepository.save(buildReservation(other, themeId, timeId2, LocalDate.of(2026, 6, 2)));
 
-        assertThatThrownBy(() -> service.updateOwnReservation(reservationId, brown.getId(),
-                new UpdateReservationRequest(themeId, LocalDate.of(2026, 6, 2), timeId2)))
+        assertThatThrownBy(() -> service.updateOwnReservation(
+                Fixtures.updateCommand(reservationId, brown.getId(), themeId, LocalDate.of(2026, 6, 2), timeId2)))
                 .isInstanceOf(DuplicateReservationException.class);
     }
 
@@ -335,8 +332,8 @@ class ReservationServiceTest {
         Long reservationId = reservationRepository.save(
                 buildReservation(brown, themeId, timeId, LocalDate.of(2026, 6, 1)));
 
-        Reservation updated = service.updateOwnReservation(reservationId, brown.getId(),
-                new UpdateReservationRequest(themeId, LocalDate.of(2026, 6, 1), timeId));
+        Reservation updated = service.updateOwnReservation(
+                Fixtures.updateCommand(reservationId, brown.getId(), themeId, LocalDate.of(2026, 6, 1), timeId));
 
         assertThat(updated.getId()).isEqualTo(reservationId);
     }
@@ -347,8 +344,8 @@ class ReservationServiceTest {
         Long themeId = themeRepository.save(new Theme(null, "공포", "무서움", "u"));
         Long timeId = reservationTimeRepository.save(new ReservationTime(null, LocalTime.of(10, 0)));
 
-        assertThatThrownBy(() -> service.updateOwnReservation(9999L, brown.getId(),
-                new UpdateReservationRequest(themeId, LocalDate.of(2026, 6, 2), timeId)))
+        assertThatThrownBy(() -> service.updateOwnReservation(
+                Fixtures.updateCommand(9999L, brown.getId(), themeId, LocalDate.of(2026, 6, 2), timeId)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 

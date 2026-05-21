@@ -11,7 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import roomescape.domain.Role;
+import roomescape.fixture.DbFixtures;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -75,10 +75,8 @@ class AdminReservationAcceptanceTest {
 
     @Test
     void GET_admin_reservations_MEMBER_토큰이면_403과_메시지를_반환한다() {
-        insertUser("브라운", "MEMBER");
-
         RestAssured.given().log().all()
-                .header(AUTHORIZATION, AuthTestSupport.bearer("브라운@test.com", Role.MEMBER))
+                .header(AUTHORIZATION, DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .when().get("/admin/reservations")
                 .then().log().all()
                 .statusCode(403)
@@ -118,8 +116,7 @@ class AdminReservationAcceptanceTest {
     }
 
     private String managerBearer() {
-        insertUser(MANAGER_NAME, "MANAGER");
-        return AuthTestSupport.bearer(MANAGER_NAME + "@test.com", Role.MANAGER);
+        return DbFixtures.managerBearer(jdbcTemplate, MANAGER_NAME);
     }
 
     private void insertUser(String name, String role) {

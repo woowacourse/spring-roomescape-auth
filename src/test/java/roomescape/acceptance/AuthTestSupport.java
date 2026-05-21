@@ -12,11 +12,11 @@ public final class AuthTestSupport {
     private AuthTestSupport() {
     }
 
-    public static String token(String username, Role role) {
-        return PROVIDER.createToken(username, role);
+    public static String token(long userId, String username, Role role) {
+        return PROVIDER.createToken(userId, username, role);
     }
 
-    public static String bearer(String username, Role role) {
-        return "Bearer " + token(username, role);
+    public static String bearer(long userId, String username, Role role) {
+        return "Bearer " + token(userId, username, role);
     }
 }

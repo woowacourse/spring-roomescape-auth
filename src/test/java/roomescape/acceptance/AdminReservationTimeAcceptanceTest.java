@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import roomescape.domain.Role;
+import roomescape.fixture.DbFixtures;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -34,14 +34,7 @@ class AdminReservationTimeAcceptanceTest {
     }
 
     private String managerBearer() {
-        String username = MANAGER_NAME + "@test.com";
-        try {
-            jdbcTemplate.update(
-                    "INSERT INTO users(name, username, password, role) VALUES (?, ?, 'hash', 'MANAGER')",
-                    MANAGER_NAME, username);
-        } catch (org.springframework.dao.DuplicateKeyException ignored) {
-        }
-        return AuthTestSupport.bearer(username, Role.MANAGER);
+        return DbFixtures.managerBearer(jdbcTemplate, MANAGER_NAME);
     }
 
     @Test

@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import roomescape.domain.Role;
+import roomescape.fixture.DbFixtures;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -70,7 +70,7 @@ class AuthAcceptanceTest {
         register("brown@test.com", "pw", "브라운");
 
         RestAssured.given().log().all()
-                .header("Authorization", AuthTestSupport.bearer("brown@test.com", Role.MEMBER))
+                .header("Authorization", DbFixtures.memberBearer(jdbcTemplate, "brown"))
                 .when().get("/reservations/mine")
                 .then().log().all()
                 .statusCode(200)
@@ -88,14 +88,14 @@ class AuthAcceptanceTest {
                 .statusCode(401);
 
         RestAssured.given().log().all()
-                .header("Authorization", AuthTestSupport.bearer("브라운@test.com", Role.MEMBER))
+                .header("Authorization", DbFixtures.memberBearer(jdbcTemplate, "브라운"))
                 .when().get("/admin/reservations")
                 .then().log().all()
                 .statusCode(403)
                 .body("message", equalTo("접근 권한이 없습니다. 관리자만 이용할 수 있습니다."));
 
         RestAssured.given().log().all()
-                .header("Authorization", AuthTestSupport.bearer("관리자@test.com", Role.MANAGER))
+                .header("Authorization", DbFixtures.managerBearer(jdbcTemplate, "관리자"))
                 .when().get("/admin/reservations")
                 .then().log().all()
                 .statusCode(200);

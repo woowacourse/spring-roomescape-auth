@@ -14,7 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import roomescape.domain.Role;
+import roomescape.fixture.DbFixtures;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
@@ -365,7 +365,7 @@ class ReservationAcceptanceTest {
     }
 
     private String memberBearer(String name) {
-        return AuthTestSupport.bearer(name + "@test.com", Role.MEMBER);
+        return DbFixtures.memberBearer(jdbcTemplate, name);
     }
 
     private Long insertUser(String name) {

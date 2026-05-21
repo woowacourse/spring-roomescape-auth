@@ -8,24 +8,20 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import roomescape.domain.Password;
-import roomescape.domain.Role;
-import roomescape.domain.User;
-import roomescape.infrastructure.LoginUser;
+import roomescape.infrastructure.LoginUserId;
 
 @TestConfiguration
-public class LoginUserTestResolverConfig implements WebMvcConfigurer {
+public class LoginUserIdTestResolverConfig implements WebMvcConfigurer {
 
-    public static final User FIXED_USER =
-            new User("u@test.com", Password.ofHashed("hash"), "브라운", Role.MEMBER).withId(1L);
+    public static final Long FIXED_USER_ID = 1L;
 
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         resolvers.add(new HandlerMethodArgumentResolver() {
             @Override
             public boolean supportsParameter(MethodParameter parameter) {
-                return parameter.hasParameterAnnotation(LoginUser.class)
-                        && parameter.getParameterType().equals(User.class);
+                return parameter.hasParameterAnnotation(LoginUserId.class)
+                        && parameter.getParameterType().equals(Long.class);
             }
 
             @Override
@@ -35,7 +31,7 @@ public class LoginUserTestResolverConfig implements WebMvcConfigurer {
                     NativeWebRequest webRequest,
                     WebDataBinderFactory binderFactory
             ) {
-                return FIXED_USER;
+                return FIXED_USER_ID;
             }
         });
     }

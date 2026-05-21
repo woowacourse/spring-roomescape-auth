@@ -47,22 +47,4 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.login(new LoginRequest("none@test.com", "pw")))
                 .isInstanceOf(InvalidLoginException.class);
     }
-
-    @Test
-    void 토큰으로_사용자를_조회한다() {
-        String token = authService.login(new LoginRequest("brown@test.com", "pw"));
-
-        User user = authService.findUserByToken(token);
-
-        assertThat(user.getUsername()).isEqualTo("brown@test.com");
-        assertThat(user.getName()).isEqualTo("브라운");
-    }
-
-    @Test
-    void 토큰의_사용자가_없으면_InvalidLoginException() {
-        String token = jwtProvider.createToken("ghost@test.com", Role.MEMBER);
-
-        assertThatThrownBy(() -> authService.findUserByToken(token))
-                .isInstanceOf(InvalidLoginException.class);
-    }
 }
