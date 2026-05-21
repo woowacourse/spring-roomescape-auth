@@ -11,13 +11,12 @@ import roomescape.repository.UserRepository;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final JwtTokenProvider jwtProvider;
 
     public AuthService(UserRepository userRepository, JwtTokenProvider jwtProvider) {
         this.userRepository = userRepository;
         this.jwtProvider = jwtProvider;
     }
-
-    private final JwtTokenProvider jwtProvider;
 
     public String login(LoginRequest loginRequest) {
         String username = loginRequest.username();
@@ -30,12 +29,6 @@ public class AuthService {
             throw new InvalidLoginException();
         }
 
-        return jwtProvider.createToken(username, user.getRole());
-    }
-
-    public User findUserByToken(String token) {
-        String username = jwtProvider.getUsername(token);
-        return userRepository.findByUsername(username)
-                .orElseThrow(InvalidLoginException::new);
+        return jwtProvider.createToken(user.getId(), user.getUsername(), user.getRole());
     }
 }

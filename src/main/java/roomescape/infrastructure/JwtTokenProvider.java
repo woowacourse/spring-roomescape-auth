@@ -1,5 +1,7 @@
 package roomescape.infrastructure;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.security.Key;
@@ -8,13 +10,16 @@ import java.util.Date;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import roomescape.domain.Role;
+import roomescape.exception.UnauthenticatedException;
 
 @Component
 public class JwtTokenProvider {
 
+    private static final String CLAIM_USERNAME = "username";
+    private static final String CLAIM_ROLE = "role";
+
     private final Key secretKey;
     private final long validityInMilliseconds;
-
 
     public JwtTokenProvider(
             @Value("${security.jwt.token.secret-key}")
@@ -28,24 +33,40 @@ public class JwtTokenProvider {
         this.validityInMilliseconds = validityInMilliseconds;
     }
 
-    public String createToken(String username, Role role) {
+    public String createToken(Long userId, String username, Role role) {
         Date now = new Date();
         Date validity = new Date(now.getTime() + validityInMilliseconds);
 
         return Jwts.builder()
-                .setSubject(username)
-                .claim("role", role.name())
+                .setSubject(String.valueOf(userId))
+                .claim(CLAIM_USERNAME, username)
+                .claim(CLAIM_ROLE, role.name())
                 .setExpiration(validity)
                 .signWith(secretKey)
                 .compact();
     }
 
+    public Long getUserId(String token) {
+        return Long.parseLong(parse(token).getSubject());
+    }
+
     public String getUsername(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(secretKey)
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
+        return parse(token).get(CLAIM_USERNAME, String.class);
+    }
+
+    public Role getRole(String token) {
+        return Role.valueOf(parse(token).get(CLAIM_ROLE, String.class));
+    }
+
+    private Claims parse(String token) {
+        try {
+            return Jwts.parserBuilder()
+                    .setSigningKey(secretKey)
+                    .build()
+                    .parseClaimsJws(token)
+                    .getBody();
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new UnauthenticatedException();
+        }
     }
 }

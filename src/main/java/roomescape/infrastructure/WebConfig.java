@@ -28,7 +28,9 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(loginCheckInterceptor)
                 .addPathPatterns("/reservations", "/reservations/**");
         registry.addInterceptor(adminAuthorizationInterceptor)
-                .addPathPatterns("/admin/**");
+                .addPathPatterns("/admin/reservations", "/admin/reservations/**",
+                        "/admin/themes", "/admin/themes/**",
+                        "/admin/times", "/admin/times/**");
     }
 
     @Override

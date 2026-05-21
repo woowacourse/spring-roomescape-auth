@@ -1,6 +1,10 @@
 INSERT INTO users (id, name, username, password, role)
 VALUES (1, '예약자', 'reserver@test.com', '$2a$10$dummyhash', 'MEMBER');
 
+INSERT INTO users (id, name, username, password, role)
+VALUES (2, '관리자', 'admin',
+        '$argon2id$v=19$m=8192,t=2,p=1$5gcmt3W20ywNBUiY5F4e4w$n2bxIuoSgK1bI2l4NXdtl8EjTBFBgfTw9/dgQr9AYWI', 'MANAGER');
+
 ALTER TABLE users
     ALTER COLUMN id RESTART WITH 10;
 

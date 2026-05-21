@@ -12,12 +12,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import roomescape.domain.Reservation;
-import roomescape.domain.User;
+import roomescape.dto.reservation.CancelReservationCommand;
+import roomescape.dto.reservation.CreateReservationCommand;
 import roomescape.dto.reservation.CreateReservationRequest;
 import roomescape.dto.reservation.ReservationResponse;
 import roomescape.dto.reservation.ReservationResponses;
+import roomescape.dto.reservation.UpdateReservationCommand;
 import roomescape.dto.reservation.UpdateReservationRequest;
-import roomescape.infrastructure.LoginUser;
+import roomescape.infrastructure.LoginUserId;
 import roomescape.service.ReservationService;
 
 @RestController
@@ -31,8 +33,8 @@ public class ReservationController {
     }
 
     @GetMapping("/mine")
-    public ResponseEntity<ReservationResponses> readMyReservations(@LoginUser User user) {
-        return ResponseEntity.ok(reservationService.getMyReservations(user.getId()));
+    public ResponseEntity<ReservationResponses> readMyReservations(@LoginUserId Long userId) {
+        return ResponseEntity.ok(reservationService.getMyReservations(userId));
     }
 
     @GetMapping("/{id}")
@@ -42,9 +44,10 @@ public class ReservationController {
 
     @PostMapping
     public ResponseEntity<Void> createReservation(
-            @LoginUser User user,
-            @Valid @RequestBody CreateReservationRequest createReservationRequest) {
-        Reservation createdReservation = reservationService.createReservation(user, createReservationRequest);
+            @LoginUserId Long userId,
+            @Valid @RequestBody CreateReservationRequest request) {
+        Reservation createdReservation = reservationService.createReservation(
+                CreateReservationCommand.of(userId, request));
 
         URI location = URI.create("/reservations/" + createdReservation.getId());
         return ResponseEntity.created(location).build();
@@ -53,17 +56,18 @@ public class ReservationController {
     @PutMapping("/{id}")
     public ResponseEntity<ReservationResponse> updateReservation(
             @PathVariable Long id,
-            @LoginUser User user,
+            @LoginUserId Long userId,
             @Valid @RequestBody UpdateReservationRequest request) {
-        Reservation updated = reservationService.updateOwnReservation(id, user.getId(), request);
+        Reservation updated = reservationService.updateOwnReservation(
+                UpdateReservationCommand.of(id, userId, request));
         return ResponseEntity.ok(ReservationResponse.from(updated));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> cancelReservation(
             @PathVariable Long id,
-            @LoginUser User user) {
-        reservationService.cancelOwnReservation(id, user.getId());
+            @LoginUserId Long userId) {
+        reservationService.cancelOwnReservation(new CancelReservationCommand(id, userId));
         return ResponseEntity.ok().build();
     }
 }

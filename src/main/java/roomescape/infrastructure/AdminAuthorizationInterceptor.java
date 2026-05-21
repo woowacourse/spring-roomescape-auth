@@ -5,19 +5,17 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import roomescape.domain.Role;
-import roomescape.domain.User;
 import roomescape.exception.UnauthenticatedException;
 import roomescape.exception.UnauthorizedException;
-import roomescape.service.AuthService;
 
 @Component
 public class AdminAuthorizationInterceptor implements HandlerInterceptor {
 
     private final AuthorizationExtractor<String> authorizationExtractor = new BearerAuthorizationExtractor();
-    private final AuthService authService;
+    private final JwtTokenProvider jwtProvider;
 
-    public AdminAuthorizationInterceptor(AuthService authService) {
-        this.authService = authService;
+    public AdminAuthorizationInterceptor(JwtTokenProvider jwtProvider) {
+        this.jwtProvider = jwtProvider;
     }
 
     @Override
@@ -30,13 +28,8 @@ public class AdminAuthorizationInterceptor implements HandlerInterceptor {
         if (token == null) {
             throw new UnauthenticatedException();
         }
-        User user;
-        try {
-            user = authService.findUserByToken(token);
-        } catch (Exception e) {
-            throw new UnauthenticatedException();
-        }
-        if (user.getRole() != Role.MANAGER) {
+        Role role = jwtProvider.getRole(token);
+        if (role != Role.MANAGER) {
             throw new UnauthorizedException();
         }
         return true;

@@ -7,9 +7,10 @@ import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
 import roomescape.domain.Theme;
 import roomescape.domain.User;
-import roomescape.dto.reservation.CreateReservationRequest;
+import roomescape.dto.reservation.CancelReservationCommand;
+import roomescape.dto.reservation.CreateReservationCommand;
 import roomescape.dto.reservation.ReservationResponses;
-import roomescape.dto.reservation.UpdateReservationRequest;
+import roomescape.dto.reservation.UpdateReservationCommand;
 import roomescape.exception.DuplicateReservationException;
 import roomescape.exception.PastDateTimeReservationException;
 import roomescape.exception.PastReservationModificationException;
@@ -18,6 +19,7 @@ import roomescape.exception.ResourceNotFoundException;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
 import roomescape.repository.ThemeRepository;
+import roomescape.repository.UserRepository;
 
 @Service
 public class ReservationService {
@@ -25,14 +27,18 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ThemeRepository themeRepository;
     private final ReservationTimeRepository reservationTimeRepository;
+    private final UserRepository userRepository;
     private final TimeProvider timeProvider;
 
-    public ReservationService(ReservationRepository reservationRepository, ThemeRepository themeRepository,
+    public ReservationService(ReservationRepository reservationRepository,
+                              ThemeRepository themeRepository,
                               ReservationTimeRepository reservationTimeRepository,
+                              UserRepository userRepository,
                               TimeProvider timeProvider) {
         this.reservationRepository = reservationRepository;
         this.themeRepository = themeRepository;
         this.reservationTimeRepository = reservationTimeRepository;
+        this.userRepository = userRepository;
         this.timeProvider = timeProvider;
     }
 
@@ -63,12 +69,14 @@ public class ReservationService {
     }
 
     @Transactional
-    public Reservation createReservation(User user, CreateReservationRequest request) {
-        Theme theme = themeRepository.findById(request.themeId())
-                .orElseThrow(() -> new ResourceNotFoundException("테마", request.themeId()));
-        ReservationTime reservationTime = reservationTimeRepository.findById(request.timeId())
-                .orElseThrow(() -> new ResourceNotFoundException("예약 시간", request.timeId()));
-        Reservation newReservation = new Reservation(null, user, theme, request.date(), reservationTime);
+    public Reservation createReservation(CreateReservationCommand command) {
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("사용자", command.userId()));
+        Theme theme = themeRepository.findById(command.themeId())
+                .orElseThrow(() -> new ResourceNotFoundException("테마", command.themeId()));
+        ReservationTime reservationTime = reservationTimeRepository.findById(command.timeId())
+                .orElseThrow(() -> new ResourceNotFoundException("예약 시간", command.timeId()));
+        Reservation newReservation = new Reservation(null, user, theme, command.date(), reservationTime);
 
         validateNotPastDateTime(newReservation);
         validateNotDuplicated(newReservation);
@@ -78,17 +86,17 @@ public class ReservationService {
     }
 
     @Transactional
-    public Reservation updateOwnReservation(Long id, Long loginUserId, UpdateReservationRequest request) {
-        Reservation existing = reservationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("예약", id));
-        validateReservationOwner(loginUserId, existing);
+    public Reservation updateOwnReservation(UpdateReservationCommand command) {
+        Reservation existing = reservationRepository.findById(command.reservationId())
+                .orElseThrow(() -> new ResourceNotFoundException("예약", command.reservationId()));
+        validateReservationOwner(command.userId(), existing);
         validateExistingNotInPast(existing);
 
-        Theme theme = themeRepository.findById(request.themeId())
-                .orElseThrow(() -> new ResourceNotFoundException("테마", request.themeId()));
-        ReservationTime time = reservationTimeRepository.findById(request.timeId())
-                .orElseThrow(() -> new ResourceNotFoundException("예약 시간", request.timeId()));
-        Reservation updated = new Reservation(id, existing.getUser(), theme, request.date(), time);
+        Theme theme = themeRepository.findById(command.themeId())
+                .orElseThrow(() -> new ResourceNotFoundException("테마", command.themeId()));
+        ReservationTime time = reservationTimeRepository.findById(command.timeId())
+                .orElseThrow(() -> new ResourceNotFoundException("예약 시간", command.timeId()));
+        Reservation updated = new Reservation(command.reservationId(), existing.getUser(), theme, command.date(), time);
 
         validateNotPastDateTime(updated);
         validateNotDuplicatedForUpdate(existing, updated);
@@ -106,13 +114,13 @@ public class ReservationService {
     }
 
     @Transactional
-    public void cancelOwnReservation(Long id, Long userId) {
-        Reservation reservation = reservationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("예약", id));
-        validateReservationOwner(userId, reservation);
+    public void cancelOwnReservation(CancelReservationCommand command) {
+        Reservation reservation = reservationRepository.findById(command.reservationId())
+                .orElseThrow(() -> new ResourceNotFoundException("예약", command.reservationId()));
+        validateReservationOwner(command.userId(), reservation);
         validateExistingNotInPast(reservation);
 
-        reservationRepository.deleteById(id);
+        reservationRepository.deleteById(command.reservationId());
     }
 
     private void validateNotDuplicatedForUpdate(Reservation existing, Reservation updated) {

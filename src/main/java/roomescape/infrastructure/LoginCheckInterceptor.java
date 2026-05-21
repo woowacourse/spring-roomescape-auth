@@ -4,20 +4,18 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-import roomescape.domain.User;
 import roomescape.exception.UnauthenticatedException;
-import roomescape.service.AuthService;
 
 @Component
 public class LoginCheckInterceptor implements HandlerInterceptor {
 
-    public static final String LOGIN_USER = "loginUser";
+    public static final String LOGIN_USER_ID = "loginUserId";
 
     private final AuthorizationExtractor<String> authorizationExtractor = new BearerAuthorizationExtractor();
-    private final AuthService authService;
+    private final JwtTokenProvider jwtProvider;
 
-    public LoginCheckInterceptor(AuthService authService) {
-        this.authService = authService;
+    public LoginCheckInterceptor(JwtTokenProvider jwtProvider) {
+        this.jwtProvider = jwtProvider;
     }
 
     @Override
@@ -30,12 +28,8 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         if (token == null) {
             throw new UnauthenticatedException();
         }
-        try {
-            User user = authService.findUserByToken(token);
-            request.setAttribute(LOGIN_USER, user);
-            return true;
-        } catch (Exception e) {
-            throw new UnauthenticatedException();
-        }
+        Long userId = jwtProvider.getUserId(token);
+        request.setAttribute(LOGIN_USER_ID, userId);
+        return true;
     }
 }
