@@ -88,7 +88,7 @@ public class ReservationTimeIntegrationTest {
     @Test
     void 예약과_시간_연결() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "무서워요", "https://zeze.com"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "무서워요", "https://zeze.com"));
 
         Map<String, Object> reservation = new HashMap<>();
         reservation.put("date", FUTURE_DATE);
@@ -118,7 +118,7 @@ public class ReservationTimeIntegrationTest {
     @Test
     void 예약이_존재하는_시간_삭제시_422를_반환한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time, theme));
 
         Map<String, Object> response = RestAssured.given().log().all()

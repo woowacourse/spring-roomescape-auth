@@ -45,7 +45,7 @@ public class ReservationAndTimeIntegrationTest {
         LocalTime futureTime = LocalTime.now().plusHours(1).withSecond(0).withNano(0);
         savedTime = reservationTimeRepository.save(
                 ReservationTime.of(futureTime.format(DateTimeFormatter.ofPattern("HH:mm"))));
-        savedTheme = themeRepository.save(Theme.of("공포", "무서워요", "https://zeze.com"));
+        savedTheme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "무서워요", "https://zeze.com"));
     }
 
     @Test

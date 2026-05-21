@@ -17,14 +17,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.controller.dto.ThemeCreateRequest;
 import roomescape.controller.dto.ThemeFamousFindRequest;
+import roomescape.domain.Store;
 import roomescape.domain.Theme;
 import roomescape.exception.BusinessRuleViolationException;
 import roomescape.exception.NotFoundException;
 import roomescape.repository.ReservationRepository;
+import roomescape.repository.StoreRepository;
 import roomescape.repository.ThemeRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ThemeServiceTest {
+
+    private static final Store STORE = Store.of(1L, "기본 매장");
 
     @InjectMocks
     private ThemeService themeService;
@@ -35,10 +39,14 @@ class ThemeServiceTest {
     @Mock
     private ReservationRepository reservationRepository;
 
+    @Mock
+    private StoreRepository storeRepository;
+
     @Test
     void 테마를_생성한다() {
-        ThemeCreateRequest request = new ThemeCreateRequest("공포", "무서운 테마", "https://example.com/img.jpg");
-        Theme saved = Theme.of(1L, "공포", "무서운 테마", "https://example.com/img.jpg");
+        ThemeCreateRequest request = new ThemeCreateRequest("공포", "무서운 테마", "https://example.com/img.jpg", 1L);
+        Theme saved = Theme.of(1L, STORE, "공포", "무서운 테마", "https://example.com/img.jpg");
+        given(storeRepository.findById(1L)).willReturn(Optional.of(STORE));
         given(themeRepository.save(any())).willReturn(saved);
 
         Theme result = themeService.create(request);
@@ -59,8 +67,8 @@ class ThemeServiceTest {
     @Test
     void 전체_테마를_조회한다() {
         List<Theme> themes = List.of(
-                Theme.of(1L, "공포", "desc", "url"),
-                Theme.of(2L, "추리", "desc", "url")
+                Theme.of(1L, STORE, "공포", "desc", "url"),
+                Theme.of(2L, STORE, "추리", "desc", "url")
         );
         given(themeRepository.findAll()).willReturn(themes);
 
@@ -71,7 +79,7 @@ class ThemeServiceTest {
 
     @Test
     void 테마를_삭제한다() {
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         given(themeRepository.findById(1L)).willReturn(Optional.of(theme));
         given(reservationRepository.existsByThemeId(1L)).willReturn(false);
 
@@ -91,7 +99,7 @@ class ThemeServiceTest {
 
     @Test
     void 예약이_존재하는_테마_삭제시_BusinessRuleViolationException이_발생한다() {
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         given(themeRepository.findById(1L)).willReturn(Optional.of(theme));
         given(reservationRepository.existsByThemeId(1L)).willReturn(true);
 
@@ -102,7 +110,7 @@ class ThemeServiceTest {
 
     @Test
     void 인기_테마를_기본값으로_조회한다() {
-        List<Theme> themes = List.of(Theme.of(1L, "공포", "desc", "url"));
+        List<Theme> themes = List.of(Theme.of(1L, STORE, "공포", "desc", "url"));
         given(themeRepository.findFamous(anyLong(), any(), anyLong())).willReturn(themes);
 
         ThemeFamousFindRequest request = new ThemeFamousFindRequest(null, null, null);
@@ -114,7 +122,7 @@ class ThemeServiceTest {
 
     @Test
     void 인기_테마를_파라미터로_조회한다() {
-        List<Theme> themes = List.of(Theme.of(1L, "공포", "desc", "url"));
+        List<Theme> themes = List.of(Theme.of(1L, STORE, "공포", "desc", "url"));
         given(themeRepository.findFamous(anyLong(), any(), anyLong())).willReturn(themes);
 
         ThemeFamousFindRequest request = new ThemeFamousFindRequest(3L, LocalDate.of(2025, 6, 1), 5L);

@@ -73,8 +73,8 @@ class ThemeControllerTest {
 
     @Test
     void 전체_테마를_조회한다() {
-        themeRepository.save(Theme.of("공포", "무서운 테마", "https://example.com/img.jpg"));
-        themeRepository.save(Theme.of("추리", "머리 쓰는 테마", "https://example.com/img2.jpg"));
+        themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "무서운 테마", "https://example.com/img.jpg"));
+        themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "추리", "머리 쓰는 테마", "https://example.com/img2.jpg"));
 
         List<Map<String, Object>> themes = RestAssured.given().log().all()
                 .when().get("/themes")
@@ -88,7 +88,7 @@ class ThemeControllerTest {
 
     @Test
     void id로_테마를_조회한다() {
-        Theme saved = themeRepository.save(Theme.of("공포", "무서운 테마", "https://example.com/img.jpg"));
+        Theme saved = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "무서운 테마", "https://example.com/img.jpg"));
 
         Map<String, Object> result = RestAssured.given().log().all()
                 .when().get("/themes/" + saved.getId())
@@ -101,7 +101,7 @@ class ThemeControllerTest {
 
     @Test
     void 테마를_삭제한다() {
-        Theme saved = themeRepository.save(Theme.of("공포", "무서운 테마", "https://example.com/img.jpg"));
+        Theme saved = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "무서운 테마", "https://example.com/img.jpg"));
 
         RestAssured.given().log().all()
                 .when().delete("/admin/themes/" + saved.getId())
@@ -124,7 +124,7 @@ class ThemeControllerTest {
 
     @Test
     void 예약이_존재하는_테마_삭제시_422를_반환한다() {
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
         Member iq = memberRepository.findByEmail("iq@roomescape.com").orElseThrow();
         String futureDate = LocalDate.now().plusDays(1)
@@ -143,8 +143,8 @@ class ThemeControllerTest {
 
     @Test
     void 인기_테마를_조회한다() {
-        Theme theme1 = themeRepository.save(Theme.of("공포", "desc", "url"));
-        Theme theme2 = themeRepository.save(Theme.of("추리", "desc", "url"));
+        Theme theme1 = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
+        Theme theme2 = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "추리", "desc", "url"));
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
         Member iq = memberRepository.findByEmail("iq@roomescape.com").orElseThrow();
 

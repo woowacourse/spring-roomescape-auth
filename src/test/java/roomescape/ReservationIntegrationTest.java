@@ -63,7 +63,7 @@ class ReservationIntegrationTest {
     @Test
     void 예약_목록을_조회한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time, theme));
 
         List<Map<String, Object>> reservations = RestAssured.given().log().all()
@@ -79,7 +79,7 @@ class ReservationIntegrationTest {
     @Test
     void 내_예약을_조회한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time, theme));
         reservationRepository.save(Reservation.of(brown, FUTURE_DATE2, time, theme));
 
@@ -99,7 +99,7 @@ class ReservationIntegrationTest {
     @Test
     void 로그인한_사용자는_예약을_추가할_수_있다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
 
         Map<String, Object> params = Map.of(
                 "date", FUTURE_DATE,
@@ -123,7 +123,7 @@ class ReservationIntegrationTest {
     @Test
     void 로그인하지_않은_요청은_예약을_추가할_수_없다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
 
         Map<String, Object> params = Map.of(
                 "date", FUTURE_DATE,
@@ -156,7 +156,7 @@ class ReservationIntegrationTest {
     @Test
     void 과거_날짜로_예약_생성시_422를_반환한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
 
         Map<String, Object> params = Map.of(
                 "date", "2020-01-01",
@@ -180,7 +180,7 @@ class ReservationIntegrationTest {
     @Test
     void 중복_예약시_409를_반환한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time, theme));
 
         Map<String, Object> params = Map.of(
@@ -206,7 +206,7 @@ class ReservationIntegrationTest {
     void 예약을_변경한다() {
         ReservationTime time1 = reservationTimeRepository.save(ReservationTime.of("10:00"));
         ReservationTime time2 = reservationTimeRepository.save(ReservationTime.of("11:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         Reservation saved = reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time1, theme));
 
         Map<String, Object> updateParams = Map.of(
@@ -230,7 +230,7 @@ class ReservationIntegrationTest {
     @Test
     void 과거_날짜로_변경시_422를_반환한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         Reservation saved = reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time, theme));
 
         Map<String, Object> updateParams = Map.of(
@@ -254,7 +254,7 @@ class ReservationIntegrationTest {
     @Test
     void 예약을_삭제한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         Reservation saved = reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time, theme));
 
         String sessionId = loginAndGetCookie(IQ_EMAIL, IQ_PASSWORD);
@@ -294,7 +294,7 @@ class ReservationIntegrationTest {
     void 변경하려는_시간이_이미_차있으면_409를_반환한다() {
         ReservationTime time1 = reservationTimeRepository.save(ReservationTime.of("10:00"));
         ReservationTime time2 = reservationTimeRepository.save(ReservationTime.of("11:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
         Reservation saved = reservationRepository.save(Reservation.of(iq, FUTURE_DATE, time1, theme));
         reservationRepository.save(Reservation.of(brown, FUTURE_DATE2, time2, theme));
 

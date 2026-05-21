@@ -65,7 +65,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void 날짜가_null인_예약_생성시_400을_반환한다() {
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
-        Theme theme = themeRepository.save(Theme.of("공포", "desc", "url"));
+        Theme theme = themeRepository.save(Theme.of(roomescape.DomainTestFactory.DEFAULT_STORE, "공포", "desc", "url"));
 
         Map<String, Object> params = Map.of(
                 "timeId", time.getId(),

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
+import roomescape.DomainTestFactory;
 import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
@@ -17,7 +18,7 @@ import roomescape.domain.Theme;
 
 @JdbcTest
 @Import({ThemeRepository.class, ReservationTimeRepository.class, ReservationRepository.class,
-        MemberRepository.class})
+        MemberRepository.class, StoreRepository.class})
 class ThemeRepositoryTest {
 
     @Autowired
@@ -37,7 +38,8 @@ class ThemeRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        savedTheme = themeRepository.save(Theme.of("공포", "무서운 테마", "https://example.com/img.jpg"));
+        savedTheme = themeRepository.save(
+                Theme.of(DomainTestFactory.DEFAULT_STORE, "공포", "무서운 테마", "https://example.com/img.jpg"));
         member = memberRepository.findByEmail("iq@roomescape.com").orElseThrow();
     }
 
@@ -58,7 +60,8 @@ class ThemeRepositoryTest {
 
     @Test
     void 전체_테마를_조회한다() {
-        themeRepository.save(Theme.of("추리", "머리 쓰는 테마", "https://example.com/img2.jpg"));
+        themeRepository.save(
+                Theme.of(DomainTestFactory.DEFAULT_STORE, "추리", "머리 쓰는 테마", "https://example.com/img2.jpg"));
 
         List<Theme> themes = themeRepository.findAll();
 
@@ -74,7 +77,8 @@ class ThemeRepositoryTest {
 
     @Test
     void 인기_테마를_예약_횟수_기준으로_조회한다() {
-        Theme theme2 = themeRepository.save(Theme.of("추리", "머리 쓰는 테마", "https://example.com/img2.jpg"));
+        Theme theme2 = themeRepository.save(
+                Theme.of(DomainTestFactory.DEFAULT_STORE, "추리", "머리 쓰는 테마", "https://example.com/img2.jpg"));
         ReservationTime time = reservationTimeRepository.save(ReservationTime.of("10:00"));
 
         LocalDate yesterday = LocalDate.now().minusDays(1);

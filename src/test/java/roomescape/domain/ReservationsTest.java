@@ -7,10 +7,11 @@ import org.junit.jupiter.api.Test;
 
 class ReservationsTest {
 
+    private final Store store = Store.of(1L, "기본 매장");
     private final Member iq = Member.of(2L, "아이큐", "iq@roomescape.com", "iqpass", "USER");
     private final Member brown = Member.of(3L, "브라운", "brown@roomescape.com", "brownpass", "USER");
     private final ReservationTime time = ReservationTime.of(1L, "10:00");
-    private final Theme theme = Theme.of(1L, "공포", "desc", "url");
+    private final Theme theme = Theme.of(1L, store, "공포", "desc", "url");
 
     @Test
     void 해당_날짜의_예약이_있으면_true를_반환한다() {

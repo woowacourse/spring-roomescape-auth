@@ -20,6 +20,7 @@ import roomescape.controller.dto.ReservationUpdateRequest;
 import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
+import roomescape.domain.Store;
 import roomescape.domain.Theme;
 import roomescape.exception.BusinessRuleViolationException;
 import roomescape.exception.ConflictException;
@@ -34,6 +35,7 @@ class ReservationServiceTest {
     private static final String FUTURE_DATE2 = LocalDate.now().plusDays(2)
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
 
+    private static final Store STORE = Store.of(1L, "기본 매장");
     private static final Member IQ = Member.of(2L, "아이큐", "iq@roomescape.com", "iqpass", "USER");
     private static final Member BROWN = Member.of(3L, "브라운", "brown@roomescape.com", "brownpass", "USER");
 
@@ -53,7 +55,7 @@ class ReservationServiceTest {
     void 예약을_생성한다() {
         ReservationCreateRequest request = new ReservationCreateRequest(FUTURE_DATE, 1L, 1L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         Reservation saved = Reservation.of(1L, IQ, FUTURE_DATE, time, theme);
 
         given(reservationTimeService.find(1L)).willReturn(time);
@@ -70,7 +72,7 @@ class ReservationServiceTest {
     @Test
     void 회원으로_예약을_조회한다() {
         ReservationTime time = ReservationTime.of(1L, "10:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         List<Reservation> reservations = List.of(
                 Reservation.of(1L, IQ, FUTURE_DATE, time, theme)
         );
@@ -83,10 +85,10 @@ class ReservationServiceTest {
     }
 
     @Test
-    void 예약을_변경한다() {
+    void 본인_예약을_변경한다() {
         ReservationTime oldTime = ReservationTime.of(1L, "10:00");
         ReservationTime newTime = ReservationTime.of(2L, "11:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         Reservation existing = Reservation.of(1L, IQ, FUTURE_DATE, oldTime, theme);
         LocalDate newDate = LocalDate.parse(FUTURE_DATE2);
 
@@ -95,7 +97,7 @@ class ReservationServiceTest {
         given(reservationRepository.findByTimeAndTheme(any(), any())).willReturn(List.of());
 
         ReservationUpdateRequest request = new ReservationUpdateRequest(FUTURE_DATE2, 2L);
-        Reservation result = reservationService.update(1L, request);
+        Reservation result = reservationService.update(IQ, 1L, request);
 
         assertThat(result.getTime().getId()).isEqualTo(2L);
         verify(reservationRepository).update(1L, newDate, 2L);
@@ -105,7 +107,7 @@ class ReservationServiceTest {
     void 중복_예약시_ConflictException이_발생한다() {
         ReservationCreateRequest request = new ReservationCreateRequest(FUTURE_DATE, 1L, 1L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         Reservation existing = Reservation.of(1L, BROWN, FUTURE_DATE, time, theme);
 
         given(reservationTimeService.find(1L)).willReturn(time);
@@ -121,7 +123,7 @@ class ReservationServiceTest {
     void 존재하지_않는_예약_취소시_NotFoundException이_발생한다() {
         given(reservationRepository.findById(999L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> reservationService.cancel(999L))
+        assertThatThrownBy(() -> reservationService.cancel(IQ, 999L))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("요청한 예약을 찾을 수 없습니다.");
     }
@@ -130,7 +132,7 @@ class ReservationServiceTest {
     void 과거_날짜_예약시_BusinessRuleViolationException이_발생한다() {
         ReservationCreateRequest request = new ReservationCreateRequest("2020-01-01", 1L, 1L);
         ReservationTime time = ReservationTime.of(1L, "10:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
 
         given(reservationTimeService.find(1L)).willReturn(time);
         given(themeService.find(1L)).willReturn(theme);
@@ -144,7 +146,7 @@ class ReservationServiceTest {
     void 과거_날짜로_변경시_BusinessRuleViolationException이_발생한다() {
         ReservationTime oldTime = ReservationTime.of(1L, "10:00");
         ReservationTime newTime = ReservationTime.of(2L, "10:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         Reservation existing = Reservation.of(1L, IQ, FUTURE_DATE, oldTime, theme);
 
         given(reservationRepository.findById(1L)).willReturn(Optional.of(existing));
@@ -152,7 +154,7 @@ class ReservationServiceTest {
 
         ReservationUpdateRequest request = new ReservationUpdateRequest("2020-01-01", 2L);
 
-        assertThatThrownBy(() -> reservationService.update(1L, request))
+        assertThatThrownBy(() -> reservationService.update(IQ, 1L, request))
                 .isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessage("지나간 날짜·시간에는 예약할 수 없습니다.");
     }
@@ -161,7 +163,7 @@ class ReservationServiceTest {
     void 변경하려는_시간이_이미_차있으면_ConflictException이_발생한다() {
         ReservationTime oldTime = ReservationTime.of(1L, "10:00");
         ReservationTime newTime = ReservationTime.of(2L, "11:00");
-        Theme theme = Theme.of(1L, "공포", "desc", "url");
+        Theme theme = Theme.of(1L, STORE, "공포", "desc", "url");
         Reservation existing = Reservation.of(1L, IQ, FUTURE_DATE, oldTime, theme);
         Reservation other = Reservation.of(2L, BROWN, FUTURE_DATE2, newTime, theme);
 
@@ -171,7 +173,7 @@ class ReservationServiceTest {
 
         ReservationUpdateRequest request = new ReservationUpdateRequest(FUTURE_DATE2, 2L);
 
-        assertThatThrownBy(() -> reservationService.update(1L, request))
+        assertThatThrownBy(() -> reservationService.update(IQ, 1L, request))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("해당 날짜, 테마, 시간에 이미 중복된 예약이 존재합니다.");
     }
