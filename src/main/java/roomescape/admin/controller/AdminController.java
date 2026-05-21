@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import roomescape.auth.LoginMember;
+import roomescape.auth.dto.LoginMemberInfo;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.dto.ReservationResponse;
 import roomescape.reservation.service.ReservationService;
@@ -34,15 +36,18 @@ public class AdminController {
 
     @PostMapping("/themes")
     public ResponseEntity<ThemeResponse> createTheme(
+            @LoginMember LoginMemberInfo manager,
             @Valid @RequestBody ThemeRequest themeRequest) {
-        Theme theme = themeService.createTheme(themeRequest.name(), themeRequest.description(), themeRequest.thumbnail());
+        Theme theme = themeService.createTheme(manager, themeRequest.name(), themeRequest.description(), themeRequest.thumbnail());
         ThemeResponse response = ThemeResponse.from(theme);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @DeleteMapping("/themes/{id}")
-    public ResponseEntity<Void> removeTheme(@PathVariable("id") Long id) {
-        themeService.removeTheme(id);
+    public ResponseEntity<Void> removeTheme(
+            @LoginMember LoginMemberInfo manager,
+            @PathVariable("id") Long id) {
+        themeService.removeTheme(manager, id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
@@ -61,8 +66,9 @@ public class AdminController {
     }
 
     @GetMapping("/reservations")
-    public ResponseEntity<List<ReservationResponse>> getReservations() {
-        List<Reservation> reservations = reservationService.getReservations();
+    public ResponseEntity<List<ReservationResponse>> getReservations(
+            @LoginMember LoginMemberInfo manager) {
+        List<Reservation> reservations = reservationService.getReservationsByManager(manager);
         List<ReservationResponse> response = reservations.stream()
                 .map(ReservationResponse::from)
                 .toList();
@@ -70,8 +76,20 @@ public class AdminController {
     }
 
     @DeleteMapping("/reservations/{id}")
-    public ResponseEntity<Void> deleteReservation(@PathVariable("id") Long id) {
-        reservationService.deleteReservation(id);
+    public ResponseEntity<Void> deleteReservation(
+            @LoginMember LoginMemberInfo manager,
+            @PathVariable("id") Long id) {
+        reservationService.deleteReservationByManager(manager, id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    @PatchMapping("/reservations/{id}")
+    public ResponseEntity<ReservationResponse> updateReservation(
+            @LoginMember LoginMemberInfo manager,
+            @PathVariable("id") Long id,
+            @Valid @RequestBody roomescape.reservation.dto.ReservationUpdateRequest request) {
+        Reservation reservation = reservationService.updateReservationByManager(
+                manager, id, request.date(), request.timeId());
+        return ResponseEntity.ok(ReservationResponse.from(reservation));
     }
 }

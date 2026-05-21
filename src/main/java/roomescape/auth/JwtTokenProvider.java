@@ -34,6 +34,7 @@ public class JwtTokenProvider {
                 .claim("name", member.getName())
                 .claim("email", member.getEmail())
                 .claim("role", member.getRole().name())
+                .claim("storeId", member.getStoreId())
                 .setIssuedAt(now)
                 .setExpiration(expiry)
                 .signWith(key, SignatureAlgorithm.HS256)

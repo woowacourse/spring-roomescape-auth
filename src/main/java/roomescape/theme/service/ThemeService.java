@@ -2,9 +2,12 @@ package roomescape.theme.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import roomescape.auth.dto.LoginMemberInfo;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
 import roomescape.reservation.repository.ReservationRepository;
+import roomescape.store.domain.Store;
+import roomescape.store.repository.StoreRepository;
 import roomescape.theme.domain.Theme;
 import roomescape.theme.repository.ThemeRepository;
 import roomescape.time.domain.ReservationTime;
@@ -21,21 +24,33 @@ public class ThemeService {
     private final ThemeRepository themeRepository;
     private final ReservationTimeRepository reservationTimeRepository;
     private final ReservationRepository reservationRepository;
+    private final StoreRepository storeRepository;
 
-    public ThemeService(ThemeRepository themeRepository, ReservationTimeRepository reservationTimeRepository, ReservationRepository reservationRepository) {
+    public ThemeService(ThemeRepository themeRepository,
+                        ReservationTimeRepository reservationTimeRepository,
+                        ReservationRepository reservationRepository,
+                        StoreRepository storeRepository) {
         this.themeRepository = themeRepository;
         this.reservationTimeRepository = reservationTimeRepository;
         this.reservationRepository = reservationRepository;
+        this.storeRepository = storeRepository;
     }
 
     @Transactional
-    public Theme createTheme(String name, String description, String thumbnail) {
-        Theme theme = new Theme(null, name, description, thumbnail);
+    public Theme createTheme(LoginMemberInfo manager, String name, String description, String thumbnail) {
+        Store store = storeRepository.findById(manager.storeId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+        Theme theme = new Theme(null, name, description, thumbnail, store);
         return themeRepository.save(theme);
     }
 
     @Transactional
-    public void removeTheme(Long id) {
+    public void removeTheme(LoginMemberInfo manager, Long id) {
+        Theme theme = themeRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.THEME_NOT_FOUND));
+        if (!theme.getStoreId().equals(manager.storeId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
         if (reservationRepository.existsByThemeId(id)) {
             throw new BusinessException(ErrorCode.THEME_IN_USE);
         }
