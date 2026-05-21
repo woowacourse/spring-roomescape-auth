@@ -10,13 +10,14 @@ import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
 import roomescape.exception.RoomescapeException;
 import roomescape.member.Member;
+import roomescape.member.Role;
 import roomescape.theme.Theme;
 import roomescape.time.ReservationTime;
 
 class ReservationTest {
 
-    private final Member member = new Member(1L, "user1@test.com", "password1", "동키", "USER");
-    private final Member otherMember = new Member(2L, "user2@test.com", "password2", "그해", "USER");
+    private final Member member = new Member(1L, "user1@test.com", "password1", "동키", Role.USER);
+    private final Member otherMember = new Member(2L, "user2@test.com", "password2", "그해", Role.USER);
     private final Theme theme = new Theme(1L, "공포의 방", "설명", "thumb.jpg");
     private final ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
     private final LocalDateTime now = LocalDateTime.of(2026, 5, 14, 12, 0);
@@ -114,7 +115,7 @@ class ReservationTest {
 
     @Test
     void 매니저는_다른_사람_예약도_통과() {
-        Member manager = new Member(99L, "admin@test.com", "admin123", "관리자", "MANAGER");
+        Member manager = new Member(99L, "admin@test.com", "admin123", "관리자", Role.MANAGER);
         Reservation reservation = new Reservation(1L, member, theme, LocalDate.of(2026, 12, 31), time, null);
 
         assertThatCode(() -> reservation.checkOwner(manager))

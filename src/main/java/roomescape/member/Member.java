@@ -6,9 +6,9 @@ public class Member {
     private final String email;
     private final String password;
     private final String name;
-    private final String role;
+    private final Role role;
 
-    public Member(Long id, String email, String password, String name, String role) {
+    public Member(Long id, String email, String password, String name, Role role) {
         this.id = id;
         this.email = email;
         this.password = password;
@@ -32,11 +32,11 @@ public class Member {
         return name;
     }
 
-    public String getRole() {
+    public Role getRole() {
         return role;
     }
 
     public boolean isManager() {
-        return "MANAGER".equals(role);
+        return role == Role.MANAGER;
     }
 }

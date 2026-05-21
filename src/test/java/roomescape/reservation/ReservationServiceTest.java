@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.exception.RoomescapeException;
 import roomescape.member.Member;
+import roomescape.member.Role;
 import roomescape.reservation.dto.ReservationRequest;
 import roomescape.reservation.dto.ReservationResponse;
 import roomescape.reservation.repository.ReservationRepository;
@@ -45,7 +46,7 @@ class ReservationServiceTest {
             ZoneId.of("Asia/Seoul")
     );
 
-    private final Member member = new Member(1L, "user1@test.com", "password1", "동키", "USER");
+    private final Member member = new Member(1L, "user1@test.com", "password1", "동키", Role.USER);
 
     @BeforeEach
     void setUp() {

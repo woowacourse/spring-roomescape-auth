@@ -27,6 +27,7 @@ import roomescape.auth.JwtTokenProvider;
 import roomescape.exception.ErrorReason;
 import roomescape.exception.RoomescapeException;
 import roomescape.member.Member;
+import roomescape.member.Role;
 import roomescape.member.repository.MemberRepository;
 import roomescape.reservation.dto.ReservationResponse;
 
@@ -48,7 +49,7 @@ class ReservationControllerTest {
     @MockitoBean
     private MemberRepository memberRepository;
 
-    private final Member member = new Member(1L, "user1@test.com", "password1", "매트", "USER");
+    private final Member member = new Member(1L, "user1@test.com", "password1", "매트", Role.USER);
 
     @BeforeEach
     void setUp() {

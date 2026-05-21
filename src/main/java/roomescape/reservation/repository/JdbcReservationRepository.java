@@ -12,6 +12,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import roomescape.member.Member;
+import roomescape.member.Role;
 import roomescape.reservation.Reservation;
 import roomescape.theme.Theme;
 import roomescape.time.ReservationTime;
@@ -38,7 +39,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                     resultSet.getString("member_email"),
                     resultSet.getString("member_password"),
                     resultSet.getString("member_name"),
-                    resultSet.getString("member_role")
+                    Role.valueOf(resultSet.getString("member_role"))
             ),
             new Theme(
                     resultSet.getLong("theme_id"),

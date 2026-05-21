@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import roomescape.member.Member;
+import roomescape.member.Role;
 
 @Repository
 public class JdbcMemberRepository implements MemberRepository {
@@ -16,7 +17,7 @@ public class JdbcMemberRepository implements MemberRepository {
             resultSet.getString("email"),
             resultSet.getString("password"),
             resultSet.getString("name"),
-            resultSet.getString("role")
+            Role.valueOf(resultSet.getString("role"))
     );
 
     public JdbcMemberRepository(JdbcTemplate jdbcTemplate) {

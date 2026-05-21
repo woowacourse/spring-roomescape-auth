@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import roomescape.member.Member;
+import roomescape.member.Role;
 import roomescape.reservation.Reservation;
 import roomescape.reservation.repository.ReservationRepository;
 import roomescape.theme.Theme;
@@ -36,10 +37,10 @@ class ReservationTimeServiceTest {
             ZoneId.of("Asia/Seoul")
     );
 
-    private final Member donkey = new Member(1L, "user1@test.com", "password1", "동키", "USER");
-    private final Member graeh = new Member(2L, "user2@test.com", "password2", "그해", "USER");
-    private final Member aru = new Member(3L, "user3@test.com", "password3", "아루", "USER");
-    private final Member matt = new Member(4L, "user4@test.com", "password4", "매트", "USER");
+    private final Member donkey = new Member(1L, "user1@test.com", "password1", "동키", Role.USER);
+    private final Member graeh = new Member(2L, "user2@test.com", "password2", "그해", Role.USER);
+    private final Member aru = new Member(3L, "user3@test.com", "password3", "아루", Role.USER);
+    private final Member matt = new Member(4L, "user4@test.com", "password4", "매트", Role.USER);
 
     @BeforeEach
     void setUp() {
