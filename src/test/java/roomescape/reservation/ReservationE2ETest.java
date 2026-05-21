@@ -34,18 +34,21 @@ class ReservationE2ETest {
         jdbcTemplate.update("DELETE FROM reservation_time");
         jdbcTemplate.update("DELETE FROM theme");
         jdbcTemplate.update("DELETE FROM member");
+        jdbcTemplate.update("DELETE FROM store");
         jdbcTemplate.update("ALTER TABLE reservation ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE reservation_time ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE theme ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE member ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE store ALTER COLUMN id RESTART WITH 1");
 
+        jdbcTemplate.update("INSERT INTO store (name) VALUES (?)", "강남점");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "공포", "무서운 테마", "thumb.png");
-        jdbcTemplate.update("INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
-                "asher@test.com", "1234", "어셔", "NORMAL");
-        jdbcTemplate.update("INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
-                "leser@test.com", "1234", "레서", "NORMAL");
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "공포", "무서운 테마", "thumb.png", 1L);
+        jdbcTemplate.update("INSERT INTO member (email, password, name, role, store_id) VALUES (?, ?, ?, ?, ?)",
+                "asher@test.com", "1234", "어셔", "NORMAL", null);
+        jdbcTemplate.update("INSERT INTO member (email, password, name, role, store_id) VALUES (?, ?, ?, ?, ?)",
+                "leser@test.com", "1234", "레서", "NORMAL", null);
     }
 
     private String loginAndGetToken(String email, String password) {

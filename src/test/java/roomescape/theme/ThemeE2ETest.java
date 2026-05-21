@@ -35,14 +35,17 @@ class ThemeE2ETest {
         jdbcTemplate.update("DELETE FROM reservation_time");
         jdbcTemplate.update("DELETE FROM theme");
         jdbcTemplate.update("DELETE FROM member");
+        jdbcTemplate.update("DELETE FROM store");
         jdbcTemplate.update("ALTER TABLE reservation ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE reservation_time ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE theme ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE member ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE store ALTER COLUMN id RESTART WITH 1");
 
+        jdbcTemplate.update("INSERT INTO store (name) VALUES (?)", "강남점");
         jdbcTemplate.update(
-                "INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
-                "asher@test.com", "1234", "어셔", "NORMAL");
+                "INSERT INTO member (email, password, name, role, store_id) VALUES (?, ?, ?, ?, ?)",
+                "asher@test.com", "1234", "어셔", "ADMIN", 1L);
     }
 
     private String loginAndGetToken(String email, String password) {
@@ -57,10 +60,10 @@ class ThemeE2ETest {
     @Test
     @DisplayName("GET /themes - 테마 목록을 조회한다")
     void getThemes() {
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "공포", "무서움", "thumb1.png");
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "추리", "지능", "thumb2.png");
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "공포", "무서움", "thumb1.png", 1L);
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "추리", "지능", "thumb2.png", 1L);
 
         RestAssured.given().log().all()
                 .when().get("/themes")
@@ -71,7 +74,7 @@ class ThemeE2ETest {
     }
 
     @Test
-    @DisplayName("POST /admin/themes - 테마를 생성하면 200과 생성된 테마를 반환한다")
+    @DisplayName("POST /admin/themes - 매니저가 테마를 생성하면 201과 생성된 테마를 반환한다")
     void createTheme() {
         String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, String> body = new HashMap<>();
@@ -110,10 +113,10 @@ class ThemeE2ETest {
     }
 
     @Test
-    @DisplayName("DELETE /admin/themes/{id} - 테마를 삭제하면 204를 반환한다")
+    @DisplayName("DELETE /admin/themes/{id} - 매니저가 자기 매장 테마를 삭제하면 204를 반환한다")
     void deleteTheme() {
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "공포", "무서움", "thumb.png");
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "공포", "무서움", "thumb.png", 1L);
         String token = loginAndGetToken("asher@test.com", "1234");
 
         RestAssured.given().log().all()
@@ -133,8 +136,8 @@ class ThemeE2ETest {
     @DisplayName("GET /themes/{id}/available-times - 예약된 시간은 isAvailable=false, 예약 안 된 시간은 true")
     void getAvailableTimes() {
         LocalDate dayAfter = LocalDate.now().plusDays(1);
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "공포", "무서움", "thumb.png");
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "공포", "무서움", "thumb.png", 1L);
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "11:00");
         jdbcTemplate.update("INSERT INTO reservation (member_id, date, time_id, theme_id) VALUES (?, ?, ?, ?)",
@@ -152,10 +155,10 @@ class ThemeE2ETest {
     @Test
     @DisplayName("GET /themes/popular - 최근 7일 예약 수 기준으로 인기 테마를 반환한다")
     void getPopularThemes() {
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "공포", "무서움", "thumb1.png");
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "추리", "지능", "thumb2.png");
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "공포", "무서움", "thumb1.png", 1L);
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "추리", "지능", "thumb2.png", 1L);
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "12:00");
 

@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import roomescape.store.domain.Store;
 import roomescape.theme.domain.Theme;
 
 import java.time.LocalDate;
@@ -23,34 +24,42 @@ class ThemeRepositoryTest {
     @Autowired
     private ThemeRepository themeRepository;
 
+    private Store gangnam;
+
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM reservation");
         jdbcTemplate.update("DELETE FROM reservation_time");
         jdbcTemplate.update("DELETE FROM theme");
         jdbcTemplate.update("DELETE FROM member");
+        jdbcTemplate.update("DELETE FROM store");
         jdbcTemplate.update("ALTER TABLE reservation ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE reservation_time ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE theme ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE member ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE store ALTER COLUMN id RESTART WITH 1");
 
-        jdbcTemplate.update("INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
-                "test@test.com", "1234", "어셔", "NORMAL");
+        jdbcTemplate.update("INSERT INTO store (name) VALUES (?)", "강남점");
+        gangnam = new Store(1L, "강남점");
+
+        jdbcTemplate.update("INSERT INTO member (email, password, name, role, store_id) VALUES (?, ?, ?, ?, ?)",
+                "test@test.com", "1234", "어셔", "NORMAL", null);
     }
 
     @Test
     void 테마를_저장하면_생성된_id와_테마_정보를_반환한다() {
-        Theme saved = themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url"));
+        Theme saved = themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url", gangnam));
 
         assertThat(saved.getId()).isPositive();
         assertThat(saved.getName()).isEqualTo("공포방");
         assertThat(saved.getDescription()).isEqualTo("무서운방입니다.");
         assertThat(saved.getThumbnail()).isEqualTo("image-url");
+        assertThat(saved.getStoreId()).isEqualTo(gangnam.getId());
     }
 
     @Test
     void 존재하는_id로_조회하면_테마를_반환한다() {
-        Theme saved = themeRepository.save(new Theme(null,"공포방", "무서운방입니다.", "image-url"));
+        Theme saved = themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url", gangnam));
 
         Theme result = themeRepository.findById(saved.getId()).get();
 
@@ -58,12 +67,13 @@ class ThemeRepositoryTest {
         assertThat(result.getName()).isEqualTo("공포방");
         assertThat(result.getDescription()).isEqualTo("무서운방입니다.");
         assertThat(result.getThumbnail()).isEqualTo("image-url");
+        assertThat(result.getStore().getName()).isEqualTo("강남점");
     }
 
     @Test
     void 여러_테마를_저장한_뒤_전체_조회하면_모든_테마를_반환한다() {
-        themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url"));
-        themeRepository.save(new Theme(null, "추리방", "단서를 찾아 탈출합니다.", "mystery-image-url"));
+        themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url", gangnam));
+        themeRepository.save(new Theme(null, "추리방", "단서를 찾아 탈출합니다.", "mystery-image-url", gangnam));
 
         List<Theme> result = themeRepository.findAll();
 
@@ -72,7 +82,7 @@ class ThemeRepositoryTest {
 
     @Test
     void 존재하는_id로_삭제하면_해당_테마가_삭제된다() {
-        Theme saved = themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url"));
+        Theme saved = themeRepository.save(new Theme(null, "공포방", "무서운방입니다.", "image-url", gangnam));
 
         themeRepository.remove(saved.getId());
 
@@ -90,8 +100,8 @@ class ThemeRepositoryTest {
         String recentDate = LocalDate.now().minusDays(3).toString();
 
         for (int i = 1; i <= 12; i++) {
-            jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                    "테마" + i, "설명" + i, "thumb" + i + ".png");
+            jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                    "테마" + i, "설명" + i, "thumb" + i + ".png", gangnam.getId());
 
             int reservationCount = 13 - i;
             for (int j = 0; j < reservationCount; j++) {
@@ -109,8 +119,8 @@ class ThemeRepositoryTest {
 
     @Test
     void 예약_가능한_시간을_조회한다() {
-        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail) VALUES (?, ?, ?)",
-                "공포", "무서움", "thumb1.png");
+        jdbcTemplate.update("INSERT INTO theme (name, description, thumbnail, store_id) VALUES (?, ?, ?, ?)",
+                "공포", "무서움", "thumb1.png", gangnam.getId());
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "11:00");
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "12:00");

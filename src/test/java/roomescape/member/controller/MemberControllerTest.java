@@ -48,7 +48,7 @@ class MemberControllerTest {
     @Test
     void 회원_가입_요청을_받으면_201과_가입한_회원_정보를_반환한다() throws Exception {
         SignupRequest request = new SignupRequest("new@test.com", "1234", "신규");
-        Member saved = new Member(1L, "신규", "new@test.com", "1234", Role.NORMAL);
+        Member saved = new Member(1L, "신규", "new@test.com", "1234", Role.NORMAL, null);
         when(memberService.signup(any())).thenReturn(saved);
 
         mockMvc.perform(post("/members")

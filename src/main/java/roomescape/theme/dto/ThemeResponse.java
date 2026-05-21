@@ -6,7 +6,9 @@ public record ThemeResponse(
         Long id,
         String name,
         String description,
-        String thumbnail
+        String thumbnail,
+        Long storeId,
+        String storeName
 ) {
 
     public static ThemeResponse from(Theme theme) {
@@ -14,7 +16,9 @@ public record ThemeResponse(
             theme.getId(),
             theme.getName(),
             theme.getDescription(),
-            theme.getThumbnail()
+            theme.getThumbnail(),
+            theme.getStore().getId(),
+            theme.getStore().getName()
         );
     }
 }

@@ -12,12 +12,15 @@ import roomescape.auth.AuthenticationInterceptor;
 import roomescape.auth.AuthorizationExtractor;
 import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.LoginMemberArgumentResolver;
+import roomescape.auth.ManagerAuthorizationInterceptor;
 import roomescape.global.config.WebConfig;
+import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
 import roomescape.member.domain.Member;
 import roomescape.member.domain.Role;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.service.ReservationService;
+import roomescape.store.domain.Store;
 import roomescape.theme.domain.Theme;
 import roomescape.theme.service.ThemeService;
 import roomescape.time.domain.ReservationTime;
@@ -28,6 +31,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,8 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AdminController.class)
 @Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class,
-        JwtTokenProvider.class, AuthorizationExtractor.class})
+        ManagerAuthorizationInterceptor.class, JwtTokenProvider.class, AuthorizationExtractor.class})
 class AdminControllerTest {
+
+    private static final Store GANGNAM = new Store(1L, "강남점");
 
     @Autowired
     MockMvc mockMvc;
@@ -53,16 +59,23 @@ class AdminControllerTest {
     @MockitoBean
     private ReservationService reservationService;
 
-    private final Member loginAdmin = new Member(1L, "관리자", "admin@test.com", "1234", Role.ADMIN);
-    private String accessToken;
+    private final Member loginManager = new Member(1L, "관리자", "admin@test.com", "1234", Role.ADMIN, 1L);
+    private final Member normalUser = new Member(2L, "일반", "user@test.com", "1234", Role.NORMAL, null);
+    private String managerToken;
+    private String normalToken;
 
     @BeforeEach
     void setUp() {
-        accessToken = jwtTokenProvider.createToken(loginAdmin);
+        managerToken = jwtTokenProvider.createToken(loginManager);
+        normalToken = jwtTokenProvider.createToken(normalUser);
     }
 
-    private String bearerToken() {
-        return "Bearer " + accessToken;
+    private String managerBearer() {
+        return "Bearer " + managerToken;
+    }
+
+    private String normalBearer() {
+        return "Bearer " + normalToken;
     }
 
     @Test
@@ -72,7 +85,7 @@ class AdminControllerTest {
         when(reservationTimeService.createTime(any())).thenReturn(created);
 
         mockMvc.perform(post("/admin/times")
-                        .header("Authorization", bearerToken())
+                        .header("Authorization", managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -86,17 +99,17 @@ class AdminControllerTest {
 
     @Test
     void 시간_삭제_요청을_받으면_PathVariable_id를_Service에_전달한다() throws Exception {
-        mockMvc.perform(delete("/admin/times/1").header("Authorization", bearerToken()))
+        mockMvc.perform(delete("/admin/times/1").header("Authorization", managerBearer()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void 테마_생성_요청을_받으면_DTO의_테마명_설명_이미지주소를_Service에_전달하고_결과를_반환한다() throws Exception {
-        Theme created = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
+        Theme created = new Theme(1L, "공포방", "무서운방입니다.", "image-url", GANGNAM);
 
-        when(themeService.createTheme(any(), any(), any())).thenReturn(created);
+        when(themeService.createTheme(any(), any(), any(), any())).thenReturn(created);
         mockMvc.perform(post("/admin/themes")
-                        .header("Authorization", bearerToken())
+                        .header("Authorization", managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                   {
@@ -114,14 +127,14 @@ class AdminControllerTest {
 
     @Test
     void 테마_삭제_요청을_받으면_PathVariable_id를_Service에_전달한다() throws Exception {
-        mockMvc.perform(delete("/admin/themes/1").header("Authorization", bearerToken()))
+        mockMvc.perform(delete("/admin/themes/1").header("Authorization", managerBearer()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void 테마요청DTO_테마명이_빈_문자열이면_400과_INVALID_INPUT_에러를_반환한다() throws Exception {
         mockMvc.perform(post("/admin/themes")
-                        .header("Authorization", bearerToken())
+                        .header("Authorization", managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -139,7 +152,7 @@ class AdminControllerTest {
     @Test
     void 테마생성요청DTO_모든_필드가_동시에_잘못되면_모든_필드_에러가_담긴다() throws Exception {
         mockMvc.perform(post("/admin/themes")
-                        .header("Authorization", bearerToken())
+                        .header("Authorization", managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -156,7 +169,7 @@ class AdminControllerTest {
     @Test
     void 예약시간생성요청DTO_시간이_빈값이면_INVALID_INPUT_에러를_반환한다() throws Exception {
         mockMvc.perform(post("/admin/times")
-                        .header("Authorization", bearerToken())
+                        .header("Authorization", managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -170,22 +183,22 @@ class AdminControllerTest {
     }
 
     @Test
-    void 예약_목록_조회_요청을_Service에_전달하고_결과를_반환한다() throws Exception {
+    void 매니저의_매장_예약_목록_조회_요청을_Service에_전달하고_결과를_반환한다() throws Exception {
         List<Reservation> reservations = List.of(
                 new Reservation(1L,
-                        new Member(1L, "레서", "test@test.com", "1234", Role.NORMAL),
+                        new Member(1L, "레서", "test@test.com", "1234", Role.NORMAL, null),
                         LocalDate.of(2026, 5, 6),
                         new ReservationTime(1L, LocalTime.of(18, 0)),
-                        new Theme(1L, "공포방", "무서운방입니다.", "image-url")),
+                        new Theme(1L, "공포방", "무서운방입니다.", "image-url", GANGNAM)),
                 new Reservation(2L,
-                        new Member(2L, "어셔", "test2@test.com", "1234", Role.NORMAL),
+                        new Member(2L, "어셔", "test2@test.com", "1234", Role.NORMAL, null),
                         LocalDate.of(2026, 5, 7),
                         new ReservationTime(2L, LocalTime.of(20, 0)),
-                        new Theme(2L, "추리방", "추리하는방입니다.", "image-url2"))
+                        new Theme(2L, "추리방", "추리하는방입니다.", "image-url2", GANGNAM))
         );
-        when(reservationService.getReservations()).thenReturn(reservations);
+        when(reservationService.getReservationsByManager(any())).thenReturn(reservations);
 
-        mockMvc.perform(get("/admin/reservations").header("Authorization", bearerToken()))
+        mockMvc.perform(get("/admin/reservations").header("Authorization", managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].id").value(1))
@@ -195,5 +208,29 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$[0].theme.name").value("공포방"))
                 .andExpect(jsonPath("$[1].id").value(2))
                 .andExpect(jsonPath("$[1].member.name").value("어셔"));
+    }
+
+    @Test
+    void 일반_사용자가_admin_엔드포인트에_접근하면_403_FORBIDDEN을_반환한다() throws Exception {
+        mockMvc.perform(get("/admin/reservations").header("Authorization", normalBearer()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.FORBIDDEN.errorCode()));
+    }
+
+    @Test
+    void 로그인하지_않고_admin_엔드포인트에_접근하면_401_UNAUTHORIZED를_반환한다() throws Exception {
+        mockMvc.perform(get("/admin/reservations"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.errorCode()));
+    }
+
+    @Test
+    void 다른_매장의_예약을_삭제하면_403_FORBIDDEN을_반환한다() throws Exception {
+        doThrow(new BusinessException(ErrorCode.FORBIDDEN))
+                .when(reservationService).deleteReservationByManager(any(), any());
+
+        mockMvc.perform(delete("/admin/reservations/99").header("Authorization", managerBearer()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.FORBIDDEN.errorCode()));
     }
 }

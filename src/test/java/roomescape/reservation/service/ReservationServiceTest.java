@@ -13,6 +13,7 @@ import roomescape.member.domain.Role;
 import roomescape.member.repository.MemberRepository;
 import roomescape.reservation.domain.Reservation;
 import roomescape.reservation.repository.ReservationRepository;
+import roomescape.store.domain.Store;
 import roomescape.theme.domain.Theme;
 import roomescape.theme.repository.ThemeRepository;
 import roomescape.time.domain.ReservationTime;
@@ -45,29 +46,37 @@ class ReservationServiceTest {
     @InjectMocks
     private ReservationService reservationService;
 
-    private final Member member = new Member(1L, "어셔", "email", "password", Role.NORMAL);
-    private final LoginMemberInfo loginMember = new LoginMemberInfo(1L, "어셔", "email", Role.NORMAL);
-    private final LoginMemberInfo otherMember = new LoginMemberInfo(2L, "레서", "other@test.com", Role.NORMAL);
+    private final Store gangnam = new Store(1L, "강남점");
+    private final Store hongdae = new Store(2L, "홍대점");
+    private final Member member = new Member(1L, "어셔", "email", "password", Role.NORMAL, null);
+    private final LoginMemberInfo loginMember = new LoginMemberInfo(1L, "어셔", "email", Role.NORMAL, null);
+    private final LoginMemberInfo otherMember = new LoginMemberInfo(2L, "레서", "other@test.com", Role.NORMAL, null);
+    private final LoginMemberInfo gangnamManager = new LoginMemberInfo(10L, "어셔관리자", "admin@test.com", Role.ADMIN, 1L);
+    private final LoginMemberInfo hongdaeManager = new LoginMemberInfo(20L, "홍대관리자", "h@test.com", Role.ADMIN, 2L);
+
+    private Theme gangnamTheme(Long id) {
+        return new Theme(id, "공포방", "무서운방입니다.", "image-url", gangnam);
+    }
 
     @Test
-    void 예약_목록을_조회하면_Repository_findAll_결과를_반환한다() {
+    void 매니저는_자기_매장의_예약만_조회한다() {
         List<Reservation> reservations = List.of(
                 new Reservation(1L, member, LocalDate.now().plusDays(1),
                         new ReservationTime(1L, LocalTime.of(10, 0)),
-                        new Theme(1L, "공포방", "무서운방입니다.", "image-url"))
+                        gangnamTheme(1L))
         );
-        when(reservationRepository.findAll()).thenReturn(reservations);
+        when(reservationRepository.findByManagerStoreId(1L)).thenReturn(reservations);
 
-        List<Reservation> result = reservationService.getReservations();
+        List<Reservation> result = reservationService.getReservationsByManager(gangnamManager);
 
-        verify(reservationRepository).findAll();
+        verify(reservationRepository).findByManagerStoreId(1L);
         assertThat(result).isSameAs(reservations);
     }
 
     @Test
     void 예약을_생성하면_시간과_테마를_조회하고_예약을_저장한_뒤_예약을_반환한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(2L, "공포방", "무서운방입니다.", "image-url");
+        Theme theme = gangnamTheme(2L);
         Reservation reservation = new Reservation(1L, member, LocalDate.now().plusDays(1), time, theme);
 
         when(memberRepository.findById(any())).thenReturn(Optional.of(member));
@@ -101,19 +110,41 @@ class ReservationServiceTest {
     }
 
     @Test
-    void 존재하는_예약을_삭제한다() {
-        when(reservationRepository.existsById(any())).thenReturn(true);
+    void 매니저가_자기_매장의_예약을_삭제하면_삭제된다() {
+        Reservation reservation = new Reservation(
+                1L, member, LocalDate.now().plusDays(1),
+                new ReservationTime(1L, LocalTime.of(10, 0)),
+                gangnamTheme(1L)
+        );
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
 
-        reservationService.deleteReservation(1L);
+        reservationService.deleteReservationByManager(gangnamManager, 1L);
 
         verify(reservationRepository).deleteById(1L);
     }
 
     @Test
-    void 존재하지_않는_예약을_삭제하면_예외가_발생한다() {
-        when(reservationRepository.existsById(any())).thenReturn(false);
+    void 매니저가_다른_매장의_예약을_삭제하려_하면_FORBIDDEN_예외가_발생한다() {
+        Reservation reservation = new Reservation(
+                1L, member, LocalDate.now().plusDays(1),
+                new ReservationTime(1L, LocalTime.of(10, 0)),
+                gangnamTheme(1L)
+        );
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
 
-        assertThatThrownBy(() -> reservationService.deleteReservation(1L))
+        assertThatThrownBy(() -> reservationService.deleteReservationByManager(hongdaeManager, 1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+
+        verify(reservationRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void 존재하지_않는_예약을_매니저가_삭제하면_RESERVATION_NOT_FOUND_예외가_발생한다() {
+        when(reservationRepository.findById(any())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reservationService.deleteReservationByManager(gangnamManager, 1L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESERVATION_NOT_FOUND);
@@ -122,7 +153,7 @@ class ReservationServiceTest {
     @Test
     void 동일한테마_동일한시간대에_예약이_존재할_때_예약_시_예외를_반환한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포", "무서운 테마", "image");
+        Theme theme = gangnamTheme(1L);
         when(memberRepository.findById(any())).thenReturn(Optional.of(member));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(time));
         when(themeRepository.findById(1L)).thenReturn(Optional.of(theme));
@@ -141,7 +172,7 @@ class ReservationServiceTest {
     @Test
     void 과거_날짜로_예약을_생성하면_예외가_발생한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
+        Theme theme = gangnamTheme(1L);
         when(memberRepository.findById(any())).thenReturn(Optional.of(member));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(time));
         when(themeRepository.findById(any())).thenReturn(Optional.of(theme));
@@ -158,7 +189,7 @@ class ReservationServiceTest {
     @Test
     void 오늘_날짜_지난_시간으로_예약을_생성하면_예외가_발생한다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.MIN);  // 00:00
-        Theme theme = new Theme(1L, "공포방", "무서운방입니다.", "image-url");
+        Theme theme = gangnamTheme(1L);
         when(memberRepository.findById(any())).thenReturn(Optional.of(member));
         when(reservationTimeRepository.findById(any())).thenReturn(Optional.of(time));
         when(themeRepository.findById(any())).thenReturn(Optional.of(theme));
@@ -175,7 +206,7 @@ class ReservationServiceTest {
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
-                new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
+                gangnamTheme(1L)
         );
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
 
@@ -189,7 +220,7 @@ class ReservationServiceTest {
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().minusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
-                new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
+                gangnamTheme(1L)
         );
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
 
@@ -218,7 +249,7 @@ class ReservationServiceTest {
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1),
                 new ReservationTime(1L, LocalTime.of(10, 0)),
-                new Theme(1L, "공포방", "무서운 방입니다.", "img-url")
+                gangnamTheme(1L)
         );
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
 
@@ -234,7 +265,7 @@ class ReservationServiceTest {
     void 본인의_미래_예약의_날짜와_시간을_변경한다() {
         ReservationTime oldTime = new ReservationTime(1L, LocalTime.of(10, 0));
         ReservationTime newTime = new ReservationTime(2L, LocalTime.of(13, 0));
-        Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
+        Theme theme = gangnamTheme(1L);
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1), oldTime, theme);
         Reservation updatedReservation = new Reservation(
@@ -268,7 +299,7 @@ class ReservationServiceTest {
     @Test
     void 수정하는_예약이_본인의_예약이_아니라면_RESERVATION_FORBIDDEN을_던지고_수정하지_않는다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
+        Theme theme = gangnamTheme(1L);
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
@@ -283,7 +314,7 @@ class ReservationServiceTest {
     @Test
     void 수정하는_예약이_지난_시간의_예약이라면_RESERVATION_EXPIRED를_던지고_수정하지_않는다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
+        Theme theme = gangnamTheme(1L);
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().minusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
@@ -298,7 +329,7 @@ class ReservationServiceTest {
     @Test
     void 존재하지_않는_시간으로_예약_변경을_시도하면_RESERVATION_TIME_NOT_FOUND를_던지고_수정하지_않는다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
+        Theme theme = gangnamTheme(1L);
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
@@ -314,7 +345,7 @@ class ReservationServiceTest {
     @Test
     void 과거_시간을_예약_변경을_시도한다면_RESERVATION_PAST_DATETIME을_던지고_수정하지_않는다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
+        Theme theme = gangnamTheme(1L);
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));
@@ -330,7 +361,7 @@ class ReservationServiceTest {
     @Test
     void 변경하려는_일시에_다른_예약이_있다면_RESERVATION_DUPLICATE를_던지고_수정하지_않는다() {
         ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
-        Theme theme = new Theme(1L, "공포방", "공포스럽습니다...", "url-image");
+        Theme theme = gangnamTheme(1L);
         Reservation reservation = new Reservation(
                 1L, member, LocalDate.now().plusDays(1), time, theme);
         when(reservationRepository.findById(any())).thenReturn(Optional.of(reservation));

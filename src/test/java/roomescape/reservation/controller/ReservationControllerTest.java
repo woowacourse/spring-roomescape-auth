@@ -13,8 +13,10 @@ import roomescape.auth.AuthenticationInterceptor;
 import roomescape.auth.AuthorizationExtractor;
 import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.LoginMemberArgumentResolver;
+import roomescape.auth.ManagerAuthorizationInterceptor;
 import roomescape.auth.dto.LoginMemberInfo;
 import roomescape.global.config.WebConfig;
+import roomescape.store.domain.Store;
 import roomescape.global.exception.BusinessException;
 import roomescape.global.exception.ErrorCode;
 import roomescape.member.domain.Member;
@@ -40,8 +42,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ReservationController.class)
 @Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class,
-        JwtTokenProvider.class, AuthorizationExtractor.class})
+        ManagerAuthorizationInterceptor.class, JwtTokenProvider.class, AuthorizationExtractor.class})
 class ReservationControllerTest {
+
+    private static final Store GANGNAM = new Store(1L, "강남점");
 
     @Autowired
     MockMvc mockMvc;
@@ -55,7 +59,7 @@ class ReservationControllerTest {
     @MockitoBean
     private ReservationService reservationService;
 
-    private final Member loginMember = new Member(1L, "어셔", "test@test.com", "1234", Role.NORMAL);
+    private final Member loginMember = new Member(1L, "어셔", "test@test.com", "1234", Role.NORMAL, null);
     private String accessToken;
 
     @BeforeEach
@@ -91,7 +95,7 @@ class ReservationControllerTest {
                 LocalDate.of(2026, 5, 6), 1L, 1L);
         Reservation created = new Reservation(1L, loginMember, LocalDate.of(2026, 5, 6),
                 new ReservationTime(1L, LocalTime.of(18, 0)),
-                new Theme(1L, "공포방", "무서운방입니다.", "image-url"));
+                new Theme(1L, "공포방", "무서운방입니다.", "image-url", GANGNAM));
         when(reservationService.createReservation(any(), any(), any(), any())).thenReturn(created);
 
         mockMvc.perform(post("/reservations")
@@ -156,10 +160,10 @@ class ReservationControllerTest {
         List<Reservation> reservations = List.of(
                 new Reservation(1L, loginMember, LocalDate.of(2026, 5, 6),
                         new ReservationTime(1L, LocalTime.of(18, 0)),
-                        new Theme(1L, "공포방", "무서운방입니다.", "image-url")),
+                        new Theme(1L, "공포방", "무서운방입니다.", "image-url", GANGNAM)),
                 new Reservation(2L, loginMember, LocalDate.of(2026, 5, 8),
                         new ReservationTime(2L, LocalTime.of(20, 0)),
-                        new Theme(2L, "추리방", "추리하는방입니다.", "image-url2"))
+                        new Theme(2L, "추리방", "추리하는방입니다.", "image-url2", GANGNAM))
         );
         when(reservationService.getMemberReservations(any(LoginMemberInfo.class))).thenReturn(reservations);
 
@@ -233,7 +237,7 @@ class ReservationControllerTest {
                 LocalDate.of(2026, 5, 25), 2L);
         Reservation updated = new Reservation(1L, loginMember, LocalDate.of(2026, 5, 25),
                 new ReservationTime(2L, LocalTime.of(14, 0)),
-                new Theme(1L, "공포방", "무서운방입니다.", "image-url"));
+                new Theme(1L, "공포방", "무서운방입니다.", "image-url", GANGNAM));
         when(reservationService.updateMemberReservation(any(), any(), any(), any()))
                 .thenReturn(updated);
 

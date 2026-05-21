@@ -31,13 +31,17 @@ class ReservationTimeE2ETest {
 
         jdbcTemplate.update("DELETE FROM reservation");
         jdbcTemplate.update("DELETE FROM reservation_time");
+        jdbcTemplate.update("DELETE FROM theme");
         jdbcTemplate.update("DELETE FROM member");
+        jdbcTemplate.update("DELETE FROM store");
         jdbcTemplate.update("ALTER TABLE reservation_time ALTER COLUMN id RESTART WITH 1");
         jdbcTemplate.update("ALTER TABLE member ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE store ALTER COLUMN id RESTART WITH 1");
 
+        jdbcTemplate.update("INSERT INTO store (name) VALUES (?)", "강남점");
         jdbcTemplate.update(
-                "INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
-                "asher@test.com", "1234", "어셔", "NORMAL");
+                "INSERT INTO member (email, password, name, role, store_id) VALUES (?, ?, ?, ?, ?)",
+                "asher@test.com", "1234", "어셔", "ADMIN", 1L);
     }
 
     private String loginAndGetToken(String email, String password) {
@@ -65,7 +69,7 @@ class ReservationTimeE2ETest {
     }
 
     @Test
-    @DisplayName("POST /admin/times - 시간을 생성하면 200과 생성된 시간을 반환한다")
+    @DisplayName("POST /admin/times - 매니저가 시간을 생성하면 201과 생성된 시간을 반환한다")
     void createTime() {
         String token = loginAndGetToken("asher@test.com", "1234");
         Map<String, String> body = new HashMap<>();
@@ -98,7 +102,7 @@ class ReservationTimeE2ETest {
     }
 
     @Test
-    @DisplayName("DELETE /admin/times/{id} - 시간을 삭제하면 목록에서 제거된다")
+    @DisplayName("DELETE /admin/times/{id} - 매니저가 시간을 삭제하면 목록에서 제거된다")
     void deleteTime() {
         jdbcTemplate.update("INSERT INTO reservation_time (start_at) VALUES (?)", "10:00");
         String token = loginAndGetToken("asher@test.com", "1234");

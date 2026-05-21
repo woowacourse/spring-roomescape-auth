@@ -25,11 +25,16 @@ class MemberRepositoryTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM reservation");
         jdbcTemplate.update("DELETE FROM member");
+        jdbcTemplate.update("DELETE FROM theme");
+        jdbcTemplate.update("DELETE FROM store");
         jdbcTemplate.update("ALTER TABLE reservation ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("ALTER TABLE store ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("INSERT INTO store (name) VALUES ('강남점')");
         jdbcTemplate.update(
-                "INSERT INTO member (email, password, name, role) VALUES (?, ?, ?, ?)",
-                "dleck28@test.com", "1234", "어셔", "NORMAL");
+                "INSERT INTO member (email, password, name, role, store_id) VALUES (?, ?, ?, ?, ?)",
+                "dleck28@test.com", "1234", "어셔", "NORMAL", null);
     }
 
     @Test
@@ -62,7 +67,7 @@ class MemberRepositoryTest {
     @Test
     void 멤버_도메인으로_회원_정보를_저장한다() {
         // given
-        Member member = new Member(null, "어셔", "dleck288@gmail.com", "1234", Role.NORMAL);
+        Member member = new Member(null, "어셔", "dleck288@gmail.com", "1234", Role.NORMAL, null);
 
         // when
         Optional<Member> savedMember = memberRepository.save(member);

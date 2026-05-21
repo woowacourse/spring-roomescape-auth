@@ -10,7 +10,9 @@ import roomescape.auth.AuthenticationInterceptor;
 import roomescape.auth.AuthorizationExtractor;
 import roomescape.auth.JwtTokenProvider;
 import roomescape.auth.LoginMemberArgumentResolver;
+import roomescape.auth.ManagerAuthorizationInterceptor;
 import roomescape.global.config.WebConfig;
+import roomescape.store.domain.Store;
 import roomescape.theme.domain.Theme;
 import roomescape.theme.service.AvailableTime;
 import roomescape.theme.service.ThemeService;
@@ -27,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ThemeController.class)
 @Import({WebConfig.class, LoginMemberArgumentResolver.class, AuthenticationInterceptor.class,
-        JwtTokenProvider.class, AuthorizationExtractor.class})
+        ManagerAuthorizationInterceptor.class, JwtTokenProvider.class, AuthorizationExtractor.class})
 class ThemeControllerTest {
 
     @Autowired
@@ -36,11 +38,13 @@ class ThemeControllerTest {
     @MockitoBean
     private ThemeService themeService;
 
+    private static final Store GANGNAM = new Store(1L, "강남점");
+
     @Test
     void 테마_목록을_조회한다() throws Exception {
         List<Theme> themes = List.of(
-                new Theme(1L, "공포방", "무서운방입니다.", "image-url"),
-                new Theme(2L, "추리방", "추리하는방입니다.", "image-url2")
+                new Theme(1L, "공포방", "무서운방입니다.", "image-url", GANGNAM),
+                new Theme(2L, "추리방", "추리하는방입니다.", "image-url2", GANGNAM)
         );
         when(themeService.getThemes()).thenReturn(themes);
 
@@ -71,16 +75,16 @@ class ThemeControllerTest {
     @Test
     void 인기테마_목록을_조회한다() throws Exception {
         List<Theme> themes = List.of(
-                new Theme(1L, "레서방1", "레서방입니다1.", "path/to/image1"),
-                new Theme(2L, "레서방2", "레서방입니다2.", "path/to/image2"),
-                new Theme(3L, "레서방3", "레서방입니다3.", "path/to/image3"),
-                new Theme(4L, "레서방4", "레서방입니다4.", "path/to/image4"),
-                new Theme(5L, "레서방5", "레서방입니다5.", "path/to/image5"),
-                new Theme(6L, "레서방6", "레서방입니다6.", "path/to/image6"),
-                new Theme(7L, "레서방7", "레서방입니다7.", "path/to/image7"),
-                new Theme(8L, "레서방8", "레서방입니다8.", "path/to/image8"),
-                new Theme(9L, "레서방9", "레서방입니다9.", "path/to/image9"),
-                new Theme(10L, "레서방10", "레서방입니다10.", "path/to/image10")
+                new Theme(1L, "레서방1", "레서방입니다1.", "path/to/image1", GANGNAM),
+                new Theme(2L, "레서방2", "레서방입니다2.", "path/to/image2", GANGNAM),
+                new Theme(3L, "레서방3", "레서방입니다3.", "path/to/image3", GANGNAM),
+                new Theme(4L, "레서방4", "레서방입니다4.", "path/to/image4", GANGNAM),
+                new Theme(5L, "레서방5", "레서방입니다5.", "path/to/image5", GANGNAM),
+                new Theme(6L, "레서방6", "레서방입니다6.", "path/to/image6", GANGNAM),
+                new Theme(7L, "레서방7", "레서방입니다7.", "path/to/image7", GANGNAM),
+                new Theme(8L, "레서방8", "레서방입니다8.", "path/to/image8", GANGNAM),
+                new Theme(9L, "레서방9", "레서방입니다9.", "path/to/image9", GANGNAM),
+                new Theme(10L, "레서방10", "레서방입니다10.", "path/to/image10", GANGNAM)
         );
         when(themeService.getPopularThemes(anyInt(), anyInt())).thenReturn(themes);
 
