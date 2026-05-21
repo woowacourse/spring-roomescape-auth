@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>예약하기 · 방탈출</title>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #f59e0b;
+            text-decoration: none;
+        }
+
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        nav a, nav button {
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.875rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        nav a:hover, nav button:hover { color: #f1f5f9; }
+        .user-pill {
+            background: #0f172a;
+            border: 1px solid #475569;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+        }
+
+        main {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 3rem 2rem;
+        }
+
+        .theme-panel {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .theme-panel-body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 0.4rem;
+        }
+
+        .theme-label {
+            font-size: 0.75rem;
+            color: #f59e0b;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .theme-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .theme-desc {
+            font-size: 0.875rem;
+            color: #94a3b8;
+            line-height: 1.55;
+        }
+
+        .step-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 1.5rem;
+            margin-bottom: 1.25rem;
+            transition: border-color 0.2s;
+        }
+
+        .step-card.active { border-color: #f59e0b55; }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .step-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #334155;
+            color: #94a3b8;
+            font-size: 0.8rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .step-card.active .step-num { background: #f59e0b; color: #0f172a; }
+        .step-card.done .step-num { background: #22c55e; color: white; }
+
+        .step-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+        .step-card.active .step-title,
+        .step-card.done .step-title { color: #f1f5f9; }
+
+        .step-content { display: none; }
+        .step-card.active .step-content,
+        .step-card.done .step-content { display: block; }
+
+        input[type="date"] {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            color: #f1f5f9;
+            font-size: 1rem;
+            padding: 0.7rem 1rem;
+            width: 100%;
+            max-width: 260px;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        input[type="date"]:focus { border-color: #f59e0b; }
+
+        .time-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .time-slot {
+            padding: 0.75rem 0.5rem;
+            border-radius: 10px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #f1f5f9;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+            user-select: none;
+        }
+        .time-slot:hover:not(.booked) { border-color: #f59e0b; background: #1e293b; }
+        .time-slot.selected { border-color: #f59e0b; background: #f59e0b22; color: #f59e0b; }
+        .time-slot.booked {
+            opacity: 0.35;
+            cursor: not-allowed;
+            filter: grayscale(1);
+            position: relative;
+        }
+        .time-slot.booked::after {
+            content: '예약 불가';
+            display: block;
+            font-size: 0.7rem;
+            color: #64748b;
+            font-weight: 400;
+            margin-top: 0.2rem;
+        }
+
+        .state-msg {
+            color: #475569;
+            font-size: 0.9rem;
+            padding: 1rem 0;
+        }
+
+        .reserver-info {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+        }
+        .reserver-info strong { color: #f59e0b; }
+
+        .btn-submit {
+            margin-top: 0.5rem;
+            width: 100%;
+            padding: 1rem;
+            background: #f59e0b;
+            color: #0f172a;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-submit:hover { background: #d97706; }
+        .btn-submit:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+
+        .success-box {
+            text-align: center;
+            padding: 3rem 1rem;
+        }
+        .success-box .icon { font-size: 3.5rem; margin-bottom: 1rem; }
+        .success-box h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .success-box p { color: #94a3b8; margin-bottom: 1.5rem; }
+        .btn-home {
+            display: inline-block;
+            padding: 0.75rem 1.5rem;
+            background: #f59e0b;
+            color: #0f172a;
+            border-radius: 8px;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .error-msg {
+            margin-top: 0.75rem;
+            color: #f87171;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="/" class="logo">🔐 방탈출</a>
+    <nav id="user-nav"></nav>
+</header>
+
+<main id="main">
+    <div class="theme-panel" id="theme-panel"></div>
+
+    <div class="step-card active" id="step-date">
+        <div class="step-header">
+            <div class="step-num">1</div>
+            <div class="step-title">날짜 선택</div>
+        </div>
+        <div class="step-content">
+            <input type="date" id="date-input">
+        </div>
+    </div>
+
+    <div class="step-card" id="step-time">
+        <div class="step-header">
+            <div class="step-num">2</div>
+            <div class="step-title">시간 선택</div>
+        </div>
+        <div class="step-content">
+            <div class="time-grid" id="time-grid">
+                <p class="state-msg">날짜를 먼저 선택해주세요.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="step-card" id="step-submit">
+        <div class="step-header">
+            <div class="step-num">3</div>
+            <div class="step-title">예약 확인</div>
+        </div>
+        <div class="step-content">
+            <div class="reserver-info" id="reserver-info"></div>
+            <button class="btn-submit" id="submit-btn" disabled>예약하기</button>
+            <p class="error-msg" id="error-msg" style="display:none"></p>
+        </div>
+    </div>
+</main>
+
+<script src="/js/auth.js"></script>
+<script>
+    // 로그인 필수
+    if (!Auth.requireLogin()) {
+        // requireLogin 내부에서 리다이렉트
+    }
+
+    const $ = (id) => document.getElementById(id);
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function renderNav() {
+        const user = Auth.currentUser();
+        const adminLink = Auth.isManager() ? `<a href="/admin/index.html">관리자</a>` : '';
+        $('user-nav').innerHTML = `
+            <span class="user-pill">${escapeHtml(user.name)}</span>
+            <a href="/my-reservations.html">내 예약</a>
+            ${adminLink}
+            <a href="/">← 테마 목록</a>
+            <button id="logout-btn">로그아웃</button>
+        `;
+        $('logout-btn').addEventListener('click', Auth.logout);
+    }
+
+    const state = {
+        theme: null,
+        date: null,
+        timeId: null,
+        timeName: null,
+    };
+
+    function initTheme() {
+        const raw = sessionStorage.getItem('selectedTheme');
+        if (!raw) { location.href = '/'; return; }
+
+        state.theme = JSON.parse(raw);
+        const { name, description } = state.theme;
+
+        $('theme-panel').innerHTML = `
+            <div class="theme-panel-body">
+                <div class="theme-label">선택한 테마</div>
+                <div class="theme-name">${escapeHtml(name)}</div>
+                <div class="theme-desc">${escapeHtml(description)}</div>
+            </div>
+        `;
+
+        const user = Auth.currentUser();
+        $('reserver-info').innerHTML = `예약자: <strong>${escapeHtml(user.name)}</strong>`;
+    }
+
+    $('date-input').addEventListener('change', async (e) => {
+        state.date = e.target.value;
+        state.timeId = null;
+        state.timeName = null;
+
+        setStep('time', 'active');
+        setStep('submit', '');
+        $('submit-btn').disabled = true;
+
+        const grid = $('time-grid');
+        grid.innerHTML = '<p class="state-msg">불러오는 중...</p>';
+
+        try {
+            const res = await fetch(`/themes/${state.theme.id}/available-times?date=${state.date}`);
+            const times = await res.json();
+
+            grid.innerHTML = '';
+            if (!times.length) {
+                grid.innerHTML = '<p class="state-msg">등록된 시간이 없습니다.</p>';
+                return;
+            }
+
+            times.forEach(t => {
+                const booked = !t.isAvailable;
+                const slot = document.createElement('div');
+                slot.className = 'time-slot' + (booked ? ' booked' : '');
+                slot.textContent = t.startAt;
+                if (!booked) {
+                    slot.addEventListener('click', () => selectTime(slot, t));
+                }
+                grid.appendChild(slot);
+            });
+        } catch {
+            grid.innerHTML = '<p class="state-msg">시간 조회에 실패했습니다.</p>';
+        }
+    });
+
+    function selectTime(el, t) {
+        document.querySelectorAll('.time-slot.selected').forEach(s => s.classList.remove('selected'));
+        el.classList.add('selected');
+        state.timeId = t.id;
+        state.timeName = t.startAt;
+        setStep('time', 'done');
+        setStep('submit', 'active');
+        $('submit-btn').disabled = false;
+    }
+
+    $('submit-btn').addEventListener('click', async () => {
+        const btn = $('submit-btn');
+        const errEl = $('error-msg');
+
+        btn.disabled = true;
+        btn.textContent = '예약 중...';
+        errEl.style.display = 'none';
+
+        try {
+            const res = await Auth.authFetch('/reservations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    date: state.date,
+                    timeId: state.timeId,
+                    themeId: state.theme.id,
+                }),
+            });
+
+            if (!res.ok) {
+                let msg = '예약에 실패했습니다.';
+                try {
+                    const body = await res.json();
+                    msg = body.message || msg;
+                } catch {}
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = '예약하기';
+                return;
+            }
+            showSuccess();
+        } catch {
+            errEl.textContent = '서버 요청에 실패했습니다.';
+            errEl.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = '예약하기';
+        }
+    });
+
+    function showSuccess() {
+        const user = Auth.currentUser();
+        const { theme, date, timeName } = state;
+        $('main').innerHTML = `
+            <div class="success-box">
+                <div class="icon">🎉</div>
+                <h2>예약이 완료되었습니다!</h2>
+                <p>
+                    <strong>${escapeHtml(user.name)}</strong>님의 <strong>${escapeHtml(theme.name)}</strong><br>
+                    ${escapeHtml(date)} · ${escapeHtml(timeName)} 예약이 확정되었습니다.
+                </p>
+                <a href="/my-reservations.html" class="btn-home">내 예약 보기</a>
+            </div>
+        `;
+    }
+
+    function setStep(id, cls) {
+        const el = $(`step-${id}`);
+        el.classList.remove('active', 'done');
+        if (cls) el.classList.add(cls);
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    $('date-input').min = today;
+
+    renderNav();
+    initTheme();
+</script>
+
+</body>
+</html>

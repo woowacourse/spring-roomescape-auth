@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>회원가입 · 방탈출</title>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+        .card {
+            width: 100%;
+            max-width: 420px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 2.25rem 2rem;
+        }
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #f59e0b;
+            text-align: center;
+            margin-bottom: 0.4rem;
+        }
+        .sub {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+        label {
+            display: block;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-bottom: 0.4rem;
+            font-weight: 600;
+        }
+        input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            color: #f1f5f9;
+            font-size: 1rem;
+            padding: 0.7rem 1rem;
+            outline: none;
+            transition: border-color 0.15s;
+            margin-bottom: 1rem;
+        }
+        input::placeholder { color: #475569; }
+        input:focus { border-color: #f59e0b; }
+        .btn-primary {
+            width: 100%;
+            background: #f59e0b;
+            color: #0f172a;
+            border: none;
+            border-radius: 8px;
+            padding: 0.85rem;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 0.5rem;
+            transition: background 0.15s;
+        }
+        .btn-primary:hover { background: #d97706; }
+        .btn-primary:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+        .error-msg {
+            margin-top: 1rem;
+            color: #fca5a5;
+            font-size: 0.85rem;
+            display: none;
+        }
+        .links {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.85rem;
+            color: #94a3b8;
+        }
+        .links a {
+            color: #f59e0b;
+            text-decoration: none;
+            font-weight: 700;
+        }
+        .links a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<form class="card" id="signup-form">
+    <div class="logo">🔐 방탈출</div>
+    <div class="sub">새 계정을 만드세요 (일반 회원으로 가입됩니다)</div>
+
+    <label>이메일</label>
+    <input type="email" id="email" required placeholder="email@test.com" autocomplete="email">
+
+    <label>이름</label>
+    <input type="text" id="name" required placeholder="이름" maxlength="20" autocomplete="name">
+
+    <label>비밀번호</label>
+    <input type="password" id="password" required placeholder="비밀번호" autocomplete="new-password">
+
+    <button type="submit" class="btn-primary" id="submit-btn">가입하기</button>
+    <p class="error-msg" id="error-msg"></p>
+
+    <div class="links">
+        이미 계정이 있나요? <a href="/login.html">로그인</a>
+    </div>
+</form>
+
+<script src="/js/auth.js"></script>
+<script>
+    const $ = (id) => document.getElementById(id);
+    const form = $('signup-form');
+    const errEl = $('error-msg');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = $('email').value.trim();
+        const name = $('name').value.trim();
+        const password = $('password').value;
+        const btn = $('submit-btn');
+
+        errEl.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = '가입 중...';
+
+        try {
+            const res = await fetch('/members', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, name, password }),
+            });
+            if (!res.ok) {
+                let msg = '가입에 실패했습니다.';
+                try {
+                    const body = await res.json();
+                    if (body.fieldErrors && body.fieldErrors.length) {
+                        msg = body.fieldErrors.map(fe => `${fe.field}: ${fe.message}`).join(', ');
+                    } else {
+                        msg = body.message || msg;
+                    }
+                } catch {}
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+                return;
+            }
+            // 가입 직후 로그인 페이지로
+            location.href = '/login.html';
+        } catch {
+            errEl.textContent = '서버 요청에 실패했습니다.';
+            errEl.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '가입하기';
+        }
+    });
+</script>
+
+</body>
+</html>
