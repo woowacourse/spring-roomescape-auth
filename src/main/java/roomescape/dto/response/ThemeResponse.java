@@ -1,0 +1,29 @@
+package roomescape.dto.response;
+
+import roomescape.domain.Theme;
+
+import java.util.List;
+
+public record ThemeResponse(
+        Long id,
+        String name,
+        String description,
+        String imgUrl,
+        Long storeId
+) {
+    public static ThemeResponse from(Theme theme) {
+        return new ThemeResponse(
+                theme.getId(),
+                theme.getName(),
+                theme.getDescription(),
+                theme.getImgUrl(),
+                theme.getStoreId()
+        );
+    }
+
+    public static List<ThemeResponse> from(List<Theme> themes) {
+        return themes.stream()
+                .map(ThemeResponse::from)
+                .toList();
+    }
+}
