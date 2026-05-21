@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>로그인</title>
+  <style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      color: #202124;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f7f9;
+    }
+
+    form {
+      width: min(100% - 36px, 360px);
+      padding: 24px;
+      border: 1px solid #d9dee7;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: 24px;
+    }
+
+    label {
+      display: block;
+      margin: 14px 0 8px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #d9dee7;
+      border-radius: 6px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 13px;
+      border: 0;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      background: #1f6feb;
+      cursor: pointer;
+    }
+
+    .message {
+      min-height: 22px;
+      margin: 14px 0 0;
+      color: #c9362c;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+<form id="login-form">
+  <h1>로그인</h1>
+
+  <label for="memberId">아이디</label>
+  <input id="memberId" name="memberId" autocomplete="username" required>
+
+  <label for="password">비밀번호</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+  <button type="submit">로그인</button>
+  <p id="login-message" class="message" role="status" aria-live="polite"></p>
+</form>
+<script src="/js/auth.js"></script>
+<script>
+  document.getElementById('login-form').addEventListener('submit', event => {
+    event.preventDefault();
+
+    const memberId = document.getElementById('memberId').value.trim();
+    const password = document.getElementById('password').value;
+    const message = document.getElementById('login-message');
+
+    message.textContent = '';
+
+    fetch('/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberId, password })
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('아이디 또는 비밀번호가 올바르지 않습니다.');
+      }
+      return response.json();
+    })
+    .then(data => {
+      saveAccessToken(data.accessToken);
+      window.location.href = '/';
+    })
+    .catch(error => {
+      message.textContent = error.message;
+    });
+  });
+</script>
+</body>
+</html>
