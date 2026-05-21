@@ -11,21 +11,25 @@ import org.springframework.stereotype.Repository;
 import roomescape.domain.Member;
 import roomescape.domain.Reservation;
 import roomescape.domain.ReservationTime;
+import roomescape.domain.Store;
 import roomescape.domain.Theme;
 
 @Repository
 public class ReservationRepository {
-    private static final RowMapper<Reservation> RESERVATION_ROW_MAPPER = (resultSet, rowNum) -> Reservation.of(
-            resultSet.getLong("reservation_id"),
-            Member.of(resultSet.getLong("member_id"),
-                    resultSet.getString("member_name"),
-                    resultSet.getString("email"),
-                    resultSet.getString("password"),
-                    resultSet.getString("role")),
-            resultSet.getString("date"),
-            ReservationTime.of(resultSet.getLong("time_id"), resultSet.getString("start_at")),
-            Theme.of(resultSet.getLong("theme_id"), resultSet.getString("theme_name"),
-                    resultSet.getString("description"), resultSet.getString("thumbnail_url")));
+    private static final RowMapper<Reservation> RESERVATION_ROW_MAPPER = (rs, rowNum) -> Reservation.of(
+            rs.getLong("reservation_id"),
+            Member.of(rs.getLong("member_id"),
+                    rs.getString("member_name"),
+                    rs.getString("email"),
+                    rs.getString("password"),
+                    rs.getString("role")),
+            rs.getString("date"),
+            ReservationTime.of(rs.getLong("time_id"), rs.getString("start_at")),
+            Theme.of(rs.getLong("theme_id"),
+                    Store.of(rs.getLong("store_id"), rs.getString("store_name")),
+                    rs.getString("theme_name"),
+                    rs.getString("description"),
+                    rs.getString("thumbnail_url")));
 
     private static final String SELECT_ALL = """
             SELECT r.id   AS reservation_id,
@@ -40,15 +44,19 @@ public class ReservationRepository {
                    t.id   AS theme_id,
                    t.name AS theme_name,
                    t.description,
-                   t.thumbnail_url
+                   t.thumbnail_url,
+                   s.id   AS store_id,
+                   s.name AS store_name
             FROM reservation r
             INNER JOIN member            m  ON r.member_id = m.id
             INNER JOIN reservation_time rt ON r.time_id   = rt.id
             INNER JOIN theme             t  ON r.theme_id = t.id
+            INNER JOIN store             s  ON t.store_id = s.id
             """;
     private static final String SELECT_BY_ID = SELECT_ALL + "WHERE r.id = ?";
     private static final String SELECT_BY_TIME_AND_THEME = SELECT_ALL + "WHERE r.time_id = ? AND r.theme_id = ?";
     private static final String SELECT_BY_MEMBER = SELECT_ALL + "WHERE r.member_id = ?";
+    private static final String SELECT_BY_STORE = SELECT_ALL + "WHERE s.id = ?";
 
     private final JdbcTemplate jdbcTemplate;
     private final SimpleJdbcInsert simpleJdbcInsert;
@@ -71,6 +79,10 @@ public class ReservationRepository {
 
     public List<Reservation> findByMemberId(long memberId) {
         return jdbcTemplate.query(SELECT_BY_MEMBER, RESERVATION_ROW_MAPPER, memberId);
+    }
+
+    public List<Reservation> findByStoreId(long storeId) {
+        return jdbcTemplate.query(SELECT_BY_STORE, RESERVATION_ROW_MAPPER, storeId);
     }
 
     public Reservation save(Reservation reservation) {
