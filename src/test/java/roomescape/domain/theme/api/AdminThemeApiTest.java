@@ -1,0 +1,160 @@
+package roomescape.domain.theme.api;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.nullValue;
+
+import io.restassured.RestAssured;
+import io.restassured.http.ContentType;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import roomescape.TestAuthorizationProvider;
+import roomescape.global.auth.JwtProvider;
+import roomescape.global.auth.entity.Role;
+import roomescape.global.auth.repository.TokenRepository;
+import roomescape.global.error.TypeMismatchMessage;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@DisplayName("관리자 테마의")
+class AdminThemeApiTest {
+
+    @Autowired
+    private JwtProvider jwtProvider;
+
+    @Autowired
+    private TokenRepository tokenRepository;
+
+    private TestAuthorizationProvider testAuthorizationProvider;
+
+    @LocalServerPort
+    private int port;
+
+    @BeforeEach
+    void setUp() {
+        RestAssured.port = port;
+        testAuthorizationProvider = new TestAuthorizationProvider(jwtProvider, tokenRepository);
+    }
+
+    @Nested
+    @DisplayName("테마 생성 api는")
+    class SaveThemeTest {
+
+        @Test
+        @DisplayName("테마를 생성한다.")
+        void 성공() {
+            given()
+                .header("Authorization", testAuthorizationProvider.bearerToken(Role.ADMIN))
+                .contentType(ContentType.JSON)
+                .body(Map.of(
+                    "name", "새 테마",
+                    "description", "새 테마 설명",
+                    "imageUrl", "imageUrl"
+                ))
+                .when()
+                .post("/api/admin/themes")
+                .then()
+                .statusCode(201)
+                .body("name", equalTo("새 테마"));
+        }
+
+        @Test
+        @DisplayName("이름이 빈 문자열이면 400을 반환한다.")
+        void 실패1() {
+            given()
+                .header("Authorization", testAuthorizationProvider.bearerToken(Role.ADMIN))
+                .contentType(ContentType.JSON)
+                .body(Map.of(
+                    "name", "",
+                    "description", "새 테마 설명",
+                    "imageUrl", "imageUrl"
+                ))
+                .when()
+                .post("/api/admin/themes")
+                .then()
+                .statusCode(400)
+                .body("errors.field", hasItem("name"))
+                .body("errors.find { it.field == 'name' }.value", equalTo(""))
+                .body("errors.find { it.field == 'name' }.message", equalTo("테마 이름을 입력해주세요."));
+        }
+
+        @Test
+        @DisplayName("필수 필드가 누락되면 400을 반환한다.")
+        void 실패2() {
+            given()
+                .header("Authorization", testAuthorizationProvider.bearerToken(Role.ADMIN))
+                .contentType(ContentType.JSON)
+                .body(Map.of(
+                    "name", "새 테마",
+                    "imageUrl", "imageUrl"
+                ))
+                .when()
+                .post("/api/admin/themes")
+                .then()
+                .statusCode(400)
+                .body("errors.field", hasItem("description"))
+                .body("errors.find { it.field == 'description' }.value", nullValue())
+                .body("errors.find { it.field == 'description' }.message", equalTo("테마 설명을 입력해주세요."));
+        }
+    }
+
+    @Nested
+    @DisplayName("테마 삭제 api는")
+    class DeleteThemeTest {
+
+        @Test
+        @DisplayName("테마를 삭제한다.")
+        void 성공() {
+            Long id = createTheme();
+
+            given()
+                .header("Authorization", testAuthorizationProvider.bearerToken(Role.ADMIN))
+                .when()
+                .delete("/api/admin/themes/{id}", id)
+                .then()
+                .statusCode(204);
+        }
+
+        @Test
+        @DisplayName("요청 경로 변수가 잘못되면 400을 반환한다.")
+        void 실패1() {
+            Object wrongId = "a";
+
+            given()
+                .header("Authorization", testAuthorizationProvider.bearerToken(Role.ADMIN))
+                .when()
+                .delete("/api/admin/themes/{id}", wrongId)
+                .then()
+                .statusCode(400)
+                .body("errors.field", hasItem("id"))
+                .body("errors.find { it.field == 'id' }.value", equalTo(wrongId))
+                .body("errors.find { it.field == 'id' }.message", equalTo(TypeMismatchMessage.from(Long.class)));
+        }
+    }
+
+    private Long createTheme() {
+        return given()
+            .header("Authorization", testAuthorizationProvider.bearerToken(Role.ADMIN))
+            .contentType(ContentType.JSON)
+            .body(Map.of(
+                "name", "삭제할 테마",
+                "description", "삭제할 테마 설명",
+                "imageUrl", "imageUrl"
+            ))
+            .when()
+            .post("/api/admin/themes")
+            .then()
+            .statusCode(201)
+            .extract()
+            .jsonPath()
+            .getLong("id");
+    }
+}
