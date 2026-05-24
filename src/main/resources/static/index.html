@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>방탈출 예약 시스템</title>
+    <!-- CSS 파일 연결 -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- 로그인 섹션 (초기 화면) -->
+    <div id="login-section" class="container">
+        <h1>환영합니다 👋</h1>
+        <div class="form-group">
+            <label for="login-id">아이디</label>
+            <input type="text" id="login-id" placeholder="아이디 입력">
+        </div>
+        <div class="form-group">
+            <label for="login-password">비밀번호</label>
+            <input type="password" id="login-password" placeholder="비밀번호 입력">
+        </div>
+        <button id="login-btn" class="primary-btn">로그인</button>
+        <button id="show-signup-btn" class="secondary-btn">회원가입 하러가기</button>
+    </div>
+
+    <!-- 회원가입 섹션 (처음에는 숨겨둠) -->
+    <div id="signup-section" class="container hidden">
+        <h1>회원가입 📝</h1>
+        <div class="form-group">
+            <label for="signup-id">아이디</label>
+            <input type="text" id="signup-id" placeholder="사용할 아이디 입력">
+        </div>
+        <div class="form-group">
+            <label for="signup-password">비밀번호</label>
+            <input type="password" id="signup-password" placeholder="사용할 비밀번호 입력">
+        </div>
+        <div class="form-group">
+            <label for="signup-nickname">닉네임</label>
+            <input type="text" id="signup-nickname" placeholder="보여질 닉네임 입력">
+        </div>
+        <button id="signup-btn" class="success-btn">가입하기</button>
+        <button id="show-login-btn" class="secondary-btn">로그인 화면으로</button>
+    </div>
+
+    <!-- 예약 섹션 (로그인 후 표시) -->
+    <div id="reservation-section" class="container hidden">
+        <div class="reservation-header">
+            <h1>방탈출 예약하기 🗝️</h1>
+            <div class="header-buttons">
+                <button id="my-reservations-nav-btn" class="primary-btn small">내 예약</button>
+                <button id="logout-btn" class="danger-btn small">로그아웃</button>
+                <button id="admin-page-btn" class="admin-btn hidden">관리자 페이지</button>
+            </div>
+        </div>
+
+        <!-- 인기 테마 통계 영역 -->
+        <section style="background-color: #fffbeb; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+            <h2 style="margin-top: 0; margin-bottom: 10px; color: #d35400;">🔥 최근 1주 인기 테마 Top 10</h2>
+            <ol id="popular-themes-list" style="margin: 0; padding-left: 20px; color: #555; line-height: 1.6;">
+                <li class="empty-message" style="list-style: none; margin-left: -20px;">인기 테마를 불러오는 중입니다...</li>
+            </ol>
+        </section>
+
+        <!-- 테마 및 날짜 선택 영역 -->
+        <section class="selection-section">
+            <div class="form-group">
+                <label for="store-select">매장 선택</label>
+                <select id="store-select">
+                    <option value="">매장을 선택하세요</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>테마 선택</label>
+                <!-- 테마 카드들이 여기에 동적으로 생성됩니다. -->
+                <div id="theme-list-container" class="theme-cards-container"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="date-input">날짜 선택</label>
+                <input type="date" id="date-input" min="">
+            </div>
+
+            <button id="search-schedule-btn" class="primary-btn">스케줄 조회</button>
+        </section>
+
+        <hr>
+
+        <!-- 스케줄 선택 영역 (이름 입력칸 삭제됨) -->
+        <section class="reservation-form">
+            <h2>예약 가능한 시간</h2>
+            <ul id="schedule-list" class="schedule-list">
+                <li class="empty-message">테마와 날짜를 선택한 후 조회해주세요.</li>
+            </ul>
+
+            <button id="reserve-btn" class="success-btn">예약하기</button>
+        </section>
+    </div>
+
+    <!-- 내 예약 목록 섹션 -->
+    <div id="my-reservations-section" class="container hidden"> <!-- ID 통일 -->
+        <div class="reservation-header">
+            <h1>내 예약 목록</h1>
+            <button id="back-to-reservation-btn" class="primary-btn small">예약하기</button>
+        </div>
+
+        <section class="my-reservations-list-section">
+            <ul id="my-reservation-list" class="schedule-list">
+                <li class="empty-message">예약 내역을 불러오는 중입니다...</li>
+            </ul>
+        </section>
+    </div>
+
+<!-- 자바스크립트 파일 연결 -->
+<script src="app.js"></script>
+</body>
+</html>

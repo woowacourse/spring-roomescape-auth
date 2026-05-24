@@ -1,0 +1,136 @@
+package roomescape.reservation.repository;
+
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+import roomescape.reservation.model.Reservation;
+import roomescape.schedule.model.Schedule;
+import roomescape.theme.model.Theme;
+import roomescape.user.model.Role;
+import roomescape.user.model.User;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class ReservationRepository {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public ReservationRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public Long create(Reservation reservation) {
+        String sql = "INSERT INTO reservation (schedule_id, user_id) VALUES (?, ?)";
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+
+        jdbcTemplate.update(
+                connection -> {
+                    PreparedStatement ps = connection.prepareStatement(sql, new String[]{"id"});
+                    ps.setLong(1, reservation.getSchedule().getId());
+                    ps.setLong(2, reservation.getUser().getId());
+                    return ps;
+                }, keyHolder);
+        return keyHolder.getKey().longValue();
+    }
+
+    public List<Reservation> findAll() {
+        String sql = getReservationSelectQuery();
+        return jdbcTemplate.query(sql, this::mapToReservation);
+    }
+
+    public List<Reservation> findAllByStoreId(Long storeId) {
+        String sql = getReservationSelectQuery() + " WHERE t.store_id = ?";
+        return jdbcTemplate.query(sql, this::mapToReservation, storeId);
+    }
+
+    public List<Reservation> findAllByUserId(Long userId) {
+        String sql = getReservationSelectQuery() + " WHERE u.id = ?";
+        return jdbcTemplate.query(sql, this::mapToReservation, userId);
+    }
+
+    public Optional<Reservation> findById(Long id) {
+        String sql = getReservationSelectQuery() + " WHERE r.id = ?";
+        try {
+            Reservation reservation = jdbcTemplate.queryForObject(sql, this::mapToReservation, id);
+            return Optional.of(reservation);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    public boolean existsByScheduleId(Long scheduleId) {
+        String sql = "SELECT EXISTS(SELECT 1 FROM reservation WHERE schedule_id = ?)";
+        return jdbcTemplate.queryForObject(sql, Boolean.class, scheduleId);
+    }
+
+    public int delete(Long id) {
+        String sql = "delete from reservation where id = ?";
+        return jdbcTemplate.update(sql, id);
+    }
+
+    public int update(Long reservationId, Long newScheduleId, Long userId) {
+        String sql = "UPDATE reservation SET schedule_id = ? WHERE id = ? AND user_id = ?";
+        return jdbcTemplate.update(sql, newScheduleId, reservationId, userId);
+    }
+
+    private Reservation mapToReservation(ResultSet resultSet, int rowNum) throws SQLException {
+        User user = new User(
+                resultSet.getLong("user_id"),
+                resultSet.getString("user_name"),
+                resultSet.getString("user_password"),
+                resultSet.getString("user_nickname"),
+                Role.valueOf(resultSet.getString("user_role")),
+                null
+        );
+
+        Theme theme = new Theme(
+                resultSet.getLong("theme_id"),
+                resultSet.getObject("theme_store_id", Long.class),
+                resultSet.getString("theme_name"),
+                resultSet.getString("theme_description"),
+                resultSet.getString("theme_image"),
+                resultSet.getObject("theme_required_time", LocalTime.class)
+        );
+
+        Schedule schedule = new Schedule(
+                resultSet.getLong("schedule_id"),
+                resultSet.getObject("start_at", LocalDateTime.class),
+                theme
+        );
+
+        return new Reservation(resultSet.getLong("reservation_id"), user, schedule);
+    }
+
+    private String getReservationSelectQuery() {
+        return """
+                SELECT r.id AS reservation_id,
+                       u.id AS user_id,
+                       u.username AS user_name,
+                       u.password AS user_password,
+                       u.nickname AS user_nickname,
+                       u.role AS user_role,
+                       t.id AS theme_id,
+                       t.store_id AS theme_store_id,
+                       t.description AS theme_description,
+                       t.image_url AS theme_image,
+                       t.required_time AS theme_required_time,
+                       t.name AS theme_name,
+                       s.id AS schedule_id,
+                       s.start_at AS start_at,
+                       s.end_at AS end_at
+                FROM reservation r
+                INNER JOIN `user` u ON r.user_id = u.id
+                INNER JOIN schedule s ON r.schedule_id = s.id
+                INNER JOIN theme t ON s.theme_id = t.id
+                """;
+    }
+}

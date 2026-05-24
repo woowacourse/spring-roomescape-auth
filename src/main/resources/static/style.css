@@ -1,0 +1,404 @@
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f4f7f6;
+    color: #333;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+}
+
+.container {
+    background-color: #ffffff;
+    padding: 40px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+    width: 100%;
+    max-width: 450px;
+}
+
+h1 {
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 30px;
+    color: #2c3e50;
+    font-size: 1.8rem;
+}
+
+h2 {
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+    color: #34495e;
+}
+
+.form-group {
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+}
+
+label {
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #555;
+    font-size: 0.95rem;
+}
+
+select, input[type="date"], input[type="text"], input[type="password"] {
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 1rem;
+    transition: border-color 0.2s;
+}
+
+select:focus, input:focus {
+    outline: none;
+    border-color: #3498db;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.05rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+.primary-btn.small {
+    padding: 8px 12px;
+    font-size: 0.9rem;
+}
+
+.primary-btn {
+    background-color: #3498db;
+    color: white;
+}
+
+.primary-btn:hover {
+    background-color: #2980b9;
+}
+
+.success-btn {
+    background-color: #2ecc71;
+    color: white;
+    margin-top: 10px;
+}
+
+.success-btn:hover {
+    background-color: #27ae60;
+}
+
+.secondary-btn {
+    background-color: #ecf0f1;
+    color: #34495e;
+    margin-top: 10px;
+}
+
+.secondary-btn:hover {
+    background-color: #bdc3c7;
+}
+
+.danger-btn {
+    background-color: #e74c3c;
+    color: white;
+}
+
+hr {
+    border: 0;
+    height: 1px;
+    background: #e2e8f0;
+    margin: 30px 0;
+}
+
+.schedule-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 25px 0;
+}
+
+.schedule-list li {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 10px;
+    padding: 14px;
+    border-radius: 8px;
+    transition: background-color 0.2s;
+}
+
+.schedule-list li:hover:not(.empty-message) {
+    background-color: #f1f5f9;
+}
+
+.schedule-list label {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    font-weight: normal;
+    cursor: pointer;
+    width: 100%;
+}
+
+.schedule-list input[type="radio"] {
+    margin-right: 12px;
+    cursor: pointer;
+    transform: scale(1.2);
+}
+
+.empty-message {
+    color: #94a3b8;
+    text-align: center;
+    font-style: italic;
+}
+
+.login-guide {
+    font-size: 0.8rem;
+    color: #95a5a6;
+    margin: 5px 0 0 0;
+    text-align: center;
+}
+
+.reservation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.reservation-header h1 {
+    margin: 0;
+}
+
+.header-buttons {
+    display: flex;
+    gap: 10px; /* 버튼 사이의 간격 */
+}
+
+.admin-btn {
+    width: auto;
+    padding: 10px 15px;
+    font-size: 0.9rem;
+    background-color: #7f8c8d;
+}
+
+.admin-btn:hover {
+    background-color: #95a5a6;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* 테마 카드 스타일 */
+.theme-cards-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.theme-card {
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 15px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    text-align: center;
+}
+
+.theme-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.theme-card.selected {
+    border-color: #3498db;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+    background-color: #f0f9ff;
+}
+
+.theme-card img {
+    width: 100%;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 6px;
+    margin-bottom: 10px;
+}
+
+.theme-card h4 {
+    margin: 0 0 5px 0;
+    font-size: 1rem;
+    color: #2c3e50;
+}
+
+.theme-card .theme-description {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #7f8c8d;
+}
+
+.theme-card .theme-time {
+    margin: 8px 0 0 0;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #3498db;
+}
+
+.my-reservations-list-section {
+    margin-top: 20px;
+    text-align: center;
+}
+
+/* 내 예약 목록 아이템 스타일 */
+.my-reservations-list-section .schedule-list li {
+    display: flex; /* 🚨 flex로 변경 */
+    flex-direction: row; /* 🚨 가로로 배치 */
+    justify-content: space-between; /* 🚨 양 끝으로 정렬 */
+    align-items: center; /* 🚨 세로 중앙 정렬 */
+    gap: 15px; /* 🚨 컨텐츠와 버튼 사이 간격 */
+    padding: 15px; /* 패딩 조정 */
+}
+
+/* 예약 아이템 내용(텍스트)을 감싸는 div */
+.reservation-item-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.my-reservations-list-section .schedule-list li .reservation-item-header {
+    width: 100%;
+    text-align: left;
+    font-size: 1.1rem;
+    color: #2c3e50;
+}
+
+.my-reservations-list-section .schedule-list li .reservation-item-details {
+    width: 100%;
+    display: flex; /* 날짜와 시간을 가로로 배치 */
+    flex-wrap: wrap; /* 공간이 부족하면 줄바꿈 허용 */
+    gap: 15px; /* 날짜와 시간 사이 간격 */
+    justify-content: flex-start; /* 🚨 왼쪽 정렬로 변경 */
+    font-size: 0.9em;
+    color: #666;
+}
+
+.my-reservations-list-section .schedule-list li .reservation-item-details span {
+    white-space: nowrap; /* 날짜나 시간이 중간에 끊기지 않도록 */
+}
+
+/* 예약 아이템 버튼 컨테이너 */
+.reservation-item-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+/* 예약 취소 버튼 스타일 */
+.my-reservations-list-section .delete-btn.small {
+    background-color: #e74c3c;
+    color: white;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    width: auto; /* 버튼 너비 자동 조절 */
+    flex-shrink: 0; /* 버튼이 찌그러지지 않도록 */
+}
+
+.my-reservations-list-section .delete-btn.small:hover {
+    background-color: #c0392b;
+}
+
+/* 예약 변경 버튼 스타일 */
+.my-reservations-list-section .change-btn.small {
+    background-color: #3498db;
+    color: white;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    width: auto;
+    flex-shrink: 0;
+}
+
+.my-reservations-list-section .change-btn.small:hover {
+    background-color: #2980b9;
+}
+/* 내 예약 목록 아이템 스타일 */
+.my-reservations-list-section .schedule-list li {
+    display: flex; /* 🚨 flex로 변경 */
+    flex-direction: row; /* 🚨 가로로 배치 */
+    justify-content: space-between; /* 🚨 양 끝으로 정렬 */
+    align-items: center; /* 🚨 세로 중앙 정렬 */
+    gap: 15px; /* 🚨 컨텐츠와 버튼 사이 간격 */
+    padding: 15px; /* 패딩 조정 */
+}
+
+/* 예약 아이템 내용(텍스트)을 감싸는 div */
+.reservation-item-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.my-reservations-list-section .schedule-list li .reservation-item-header {
+    width: 100%;
+    text-align: left;
+    font-size: 1.1rem;
+    color: #2c3e50;
+}
+
+.my-reservations-list-section .schedule-list li .reservation-item-details {
+    width: 100%;
+    display: flex; /* 날짜와 시간을 가로로 배치 */
+    flex-wrap: wrap; /* 공간이 부족하면 줄바꿈 허용 */
+    gap: 15px; /* 날짜와 시간 사이 간격 */
+    justify-content: flex-start; /* 🚨 왼쪽 정렬로 변경 */
+    font-size: 0.9em;
+    color: #666;
+}
+
+.my-reservations-list-section .schedule-list li .reservation-item-details span {
+    white-space: nowrap; /* 날짜나 시간이 중간에 끊기지 않도록 */
+}
+
+/* 예약 아이템 버튼 컨테이너 */
+.reservation-item-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+/* 예약 취소 버튼 스타일 */
+.my-reservations-list-section .delete-btn.small {
+    background-color: #e74c3c;
+    color: white;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    width: auto; /* 버튼 너비 자동 조절 */
+    flex-shrink: 0; /* 버튼이 찌그러지지 않도록 */
+}
+
+.my-reservations-list-section .delete-btn.small:hover {
+    background-color: #c0392b;
+}
+
+/* 예약 변경 버튼 스타일 */
+.my-reservations-list-section .change-btn.small {
+    background-color: #3498db;
+    color: white;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    width: auto;
+    flex-shrink: 0;
+}
+
+.my-reservations-list-section .change-btn.small:hover {
+    background-color: #2980b9;
+}
