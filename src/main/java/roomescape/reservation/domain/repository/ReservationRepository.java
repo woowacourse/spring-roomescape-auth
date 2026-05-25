@@ -1,0 +1,32 @@
+package roomescape.reservation.domain.repository;
+
+import roomescape.reservation.domain.Reservation;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+public interface ReservationRepository {
+
+    Optional<Reservation> findById(Long id);
+
+    List<Reservation> findAll(int page, int size);
+
+    List<Reservation> findAllByStoreId(Long storeId, int page, int size);
+
+    List<Reservation> findByGuestId(Long guestId);
+
+    Reservation save(Reservation reservation);
+
+    boolean updateDateAndTime(Long id, LocalDate date, Long timeId);
+
+    boolean cancelById(Long id);
+
+    boolean existsByDateAndTimeIdAndThemeId(LocalDate date, Long timeId, Long themeId);
+
+    boolean existsByDateAndTimeIdAndThemeIdAndIdNot(LocalDate date, Long timeId, Long themeId, Long id);
+
+    boolean existByTimeId(Long timeId);
+
+    boolean existByThemeId(Long themeId);
+}
