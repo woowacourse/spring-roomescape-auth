@@ -32,6 +32,7 @@ public class AdminAuthorizationInterceptor implements HandlerInterceptor {
         if (role != Role.MANAGER) {
             throw new UnauthorizedException();
         }
+        request.setAttribute(LoginCheckInterceptor.LOGIN_USER_ID, jwtProvider.getUserId(token));
         return true;
     }
 }

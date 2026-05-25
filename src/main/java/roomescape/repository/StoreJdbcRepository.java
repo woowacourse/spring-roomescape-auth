@@ -1,5 +1,6 @@
 package roomescape.repository;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,5 +30,17 @@ public class StoreJdbcRepository implements StoreRepository {
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
+    }
+
+    @Override
+    public boolean existsByStoreIdAndUserId(Long storeId, Long userId) {
+        String sql = "SELECT exists(SELECT 1 FROM store_managers WHERE store_id = ? AND user_id = ?)";
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(sql, Boolean.class, storeId, userId));
+    }
+
+    @Override
+    public List<Long> findStoreIdsByUserId(Long userId) {
+        String sql = "SELECT store_id FROM store_managers WHERE user_id = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getLong("store_id"), userId);
     }
 }

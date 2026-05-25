@@ -11,6 +11,7 @@ public class RoomescapeExceptionStatusMapper {
             Map.entry(InvalidDomainException.class, HttpStatus.INTERNAL_SERVER_ERROR),
             Map.entry(ResourceNotFoundException.class, HttpStatus.NOT_FOUND),
             Map.entry(ReservationOwnerMismatchException.class, HttpStatus.FORBIDDEN),
+            Map.entry(StoreManagementForbiddenException.class, HttpStatus.FORBIDDEN),
             Map.entry(DuplicateReservationException.class, HttpStatus.CONFLICT),
             Map.entry(ReservationTimeInUseException.class, HttpStatus.CONFLICT),
             Map.entry(PastDateTimeReservationException.class, HttpStatus.UNPROCESSABLE_ENTITY),

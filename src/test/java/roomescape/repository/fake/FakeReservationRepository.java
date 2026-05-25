@@ -17,8 +17,9 @@ public class FakeReservationRepository implements ReservationRepository {
     private long nextId = 1L;
 
     @Override
-    public List<Reservation> findAll(int limit, int offset) {
+    public List<Reservation> findAllByStoreIds(List<Long> storeIds, int limit, int offset) {
         return store.values().stream()
+                .filter(r -> storeIds.contains(r.getStore().getId()))
                 .sorted(Comparator.comparing(Reservation::getId))
                 .skip(offset)
                 .limit(limit)
@@ -26,8 +27,9 @@ public class FakeReservationRepository implements ReservationRepository {
     }
 
     @Override
-    public List<Reservation> findAllByName(String name, int limit, int offset) {
+    public List<Reservation> findAllByStoreIdsAndName(List<Long> storeIds, String name, int limit, int offset) {
         return store.values().stream()
+                .filter(r -> storeIds.contains(r.getStore().getId()))
                 .filter(r -> r.getUser().getName().equals(name))
                 .sorted(Comparator.comparing(Reservation::getId))
                 .skip(offset)

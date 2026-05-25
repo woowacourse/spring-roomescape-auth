@@ -61,7 +61,7 @@ class ReservationJdbcRepositoryTest {
     }
 
     @Test
-    void findAll_페이징은_id_오름차순으로_limit과_offset을_적용한다() {
+    void findAllByStoreIds_페이징은_id_오름차순으로_limit과_offset을_적용한다() {
         Long userA = DbFixtures.insertMember(jdbcTemplate, "A");
         Long userB = DbFixtures.insertMember(jdbcTemplate, "B");
         Long userC = DbFixtures.insertMember(jdbcTemplate, "C");
@@ -70,12 +70,29 @@ class ReservationJdbcRepositoryTest {
         DbFixtures.insertReservation(jdbcTemplate, userA, themeId, "2026-05-01", timeId);
         DbFixtures.insertReservation(jdbcTemplate, userB, themeId, "2026-05-02", timeId);
         DbFixtures.insertReservation(jdbcTemplate, userC, themeId, "2026-05-03", timeId);
+        Long storeId = DbFixtures.defaultStoreId(jdbcTemplate);
 
-        List<Reservation> firstPage = repository.findAll(2, 0);
-        List<Reservation> secondPage = repository.findAll(2, 2);
+        List<Reservation> firstPage = repository.findAllByStoreIds(List.of(storeId), 2, 0);
+        List<Reservation> secondPage = repository.findAllByStoreIds(List.of(storeId), 2, 2);
 
         assertThat(firstPage).extracting(r -> r.getUser().getName()).containsExactly("A", "B");
         assertThat(secondPage).extracting(r -> r.getUser().getName()).containsExactly("C");
+    }
+
+    @Test
+    void findAllByStoreIds_다른_매장_예약은_제외한다() {
+        Long userA = DbFixtures.insertMember(jdbcTemplate, "A");
+        Long userB = DbFixtures.insertMember(jdbcTemplate, "B");
+        Long themeId = DbFixtures.insertTheme(jdbcTemplate, "공포");
+        Long timeId = DbFixtures.insertTime(jdbcTemplate, "10:00");
+        Long storeA = DbFixtures.insertStore(jdbcTemplate, "A매장");
+        Long storeB = DbFixtures.insertStore(jdbcTemplate, "B매장");
+        DbFixtures.insertReservationInStore(jdbcTemplate, userA, themeId, "2026-05-01", timeId, storeA);
+        DbFixtures.insertReservationInStore(jdbcTemplate, userB, themeId, "2026-05-02", timeId, storeB);
+
+        List<Reservation> result = repository.findAllByStoreIds(List.of(storeA), 10, 0);
+
+        assertThat(result).extracting(r -> r.getUser().getName()).containsExactly("A");
     }
 
     @Test

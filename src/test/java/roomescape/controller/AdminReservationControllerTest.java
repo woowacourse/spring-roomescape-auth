@@ -12,16 +12,24 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.core.MethodParameter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import roomescape.dto.reservation.ReservationResponses;
 import roomescape.exception.ResourceNotFoundException;
 import roomescape.fixture.Fixtures;
 import roomescape.infrastructure.AdminAuthorizationInterceptor;
 import roomescape.infrastructure.LoginCheckInterceptor;
 import roomescape.infrastructure.LoginUserArgumentResolver;
+import roomescape.infrastructure.LoginUserId;
 import roomescape.infrastructure.WebConfig;
 import roomescape.service.ReservationService;
 
@@ -31,15 +39,37 @@ import roomescape.service.ReservationService;
                         AdminAuthorizationInterceptor.class, LoginUserArgumentResolver.class}))
 class AdminReservationControllerTest {
 
+    private static final long MANAGER_ID = 7L;
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private ReservationService reservationService;
 
+    @TestConfiguration
+    static class LoginUserIdResolverConfig implements WebMvcConfigurer {
+        @Override
+        public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+            resolvers.add(new HandlerMethodArgumentResolver() {
+                @Override
+                public boolean supportsParameter(MethodParameter parameter) {
+                    return parameter.hasParameterAnnotation(LoginUserId.class)
+                            && parameter.getParameterType().equals(Long.class);
+                }
+
+                @Override
+                public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
+                        NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
+                    return MANAGER_ID;
+                }
+            });
+        }
+    }
+
     @Test
     void GET_admin_reservations_서비스가_반환한_목록과_hasNext를_그대로_응답한다() throws Exception {
-        given(reservationService.getReservations(0, 20, null))
+        given(reservationService.getReservations(0, 20, null, MANAGER_ID))
                 .willReturn(ReservationResponses.of(List.of(Fixtures.sampleReservation(1L)), false));
 
         mockMvc.perform(get("/admin/reservations"))
@@ -51,26 +81,26 @@ class AdminReservationControllerTest {
 
     @Test
     void GET_admin_reservations_page와_size_쿼리_파라미터를_그대로_위임한다() throws Exception {
-        given(reservationService.getReservations(2, 5, null))
+        given(reservationService.getReservations(2, 5, null, MANAGER_ID))
                 .willReturn(ReservationResponses.of(List.of(), true));
 
         mockMvc.perform(get("/admin/reservations?page=2&size=5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasNext").value(true));
 
-        verify(reservationService).getReservations(2, 5, null);
+        verify(reservationService).getReservations(2, 5, null, MANAGER_ID);
     }
 
     @Test
     void GET_admin_reservations_name_쿼리_파라미터가_있으면_서비스에_위임한다() throws Exception {
-        given(reservationService.getReservations(0, 20, "브라운"))
+        given(reservationService.getReservations(0, 20, "브라운", MANAGER_ID))
                 .willReturn(ReservationResponses.of(List.of(Fixtures.sampleReservation(1L)), false));
 
         mockMvc.perform(get("/admin/reservations?name=브라운"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reservations.size()").value(1));
 
-        verify(reservationService).getReservations(0, 20, "브라운");
+        verify(reservationService).getReservations(0, 20, "브라운", MANAGER_ID);
     }
 
     @Test
@@ -106,13 +136,13 @@ class AdminReservationControllerTest {
         mockMvc.perform(delete("/admin/reservations/3"))
                 .andExpect(status().isOk());
 
-        verify(reservationService).deleteReservation(3L);
+        verify(reservationService).deleteReservation(3L, MANAGER_ID);
     }
 
     @Test
     void DELETE_admin_reservations_서비스가_ResourceNotFoundException을_던지면_404과_메시지를_반환한다() throws Exception {
         willThrow(new ResourceNotFoundException("예약", 9999L))
-                .given(reservationService).deleteReservation(9999L);
+                .given(reservationService).deleteReservation(9999L, MANAGER_ID);
 
         mockMvc.perform(delete("/admin/reservations/9999"))
                 .andExpect(status().isNotFound())

@@ -7,9 +7,9 @@ import roomescape.domain.Reservation;
 
 public interface ReservationRepository {
 
-    List<Reservation> findAll(int limit, int offset);
+    List<Reservation> findAllByStoreIds(List<Long> storeIds, int limit, int offset);
 
-    List<Reservation> findAllByName(String name, int limit, int offset);
+    List<Reservation> findAllByStoreIdsAndName(List<Long> storeIds, String name, int limit, int offset);
 
     List<Reservation> findAllByUserId(Long userId);
 

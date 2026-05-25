@@ -17,6 +17,7 @@ import roomescape.exception.PastDateTimeReservationException;
 import roomescape.exception.PastReservationModificationException;
 import roomescape.exception.ReservationOwnerMismatchException;
 import roomescape.exception.ResourceNotFoundException;
+import roomescape.exception.StoreManagementForbiddenException;
 import roomescape.repository.ReservationRepository;
 import roomescape.repository.ReservationTimeRepository;
 import roomescape.repository.StoreRepository;
@@ -47,8 +48,12 @@ public class ReservationService {
         this.timeProvider = timeProvider;
     }
 
-    public ReservationResponses getReservations(int page, int size, String name) {
-        List<Reservation> reservations = fetchReservations(page, size, name);
+    public ReservationResponses getReservations(int page, int size, String name, Long managerId) {
+        List<Long> storeIds = storeRepository.findStoreIdsByUserId(managerId);
+        if (storeIds.isEmpty()) {
+            return ReservationResponses.of(List.of(), false);
+        }
+        List<Reservation> reservations = fetchReservations(page, size, name, storeIds);
         boolean hasNext = reservations.size() > size;
         if (hasNext) {
             reservations = reservations.subList(0, size);
@@ -56,11 +61,11 @@ public class ReservationService {
         return ReservationResponses.of(reservations, hasNext);
     }
 
-    private List<Reservation> fetchReservations(int page, int size, String name) {
+    private List<Reservation> fetchReservations(int page, int size, String name, List<Long> storeIds) {
         if (name == null) {
-            return reservationRepository.findAll(size + 1, page * size);
+            return reservationRepository.findAllByStoreIds(storeIds, size + 1, page * size);
         }
-        return reservationRepository.findAllByName(name, size + 1, page * size);
+        return reservationRepository.findAllByStoreIdsAndName(storeIds, name, size + 1, page * size);
     }
 
     public Reservation getReservation(Long id) {
@@ -114,10 +119,16 @@ public class ReservationService {
     }
 
     @Transactional
-    public void deleteReservation(Long id) {
-        int affected = reservationRepository.deleteById(id);
-        if (affected == 0) {
-            throw new ResourceNotFoundException("예약", id);
+    public void deleteReservation(Long reservationId, Long managerId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("예약", reservationId));
+        validateManagesStore(managerId, reservation.getStore().getId());
+        reservationRepository.deleteById(reservationId);
+    }
+
+    private void validateManagesStore(Long managerId, Long storeId) {
+        if (!storeRepository.existsByStoreIdAndUserId(storeId, managerId)) {
+            throw new StoreManagementForbiddenException();
         }
     }
 

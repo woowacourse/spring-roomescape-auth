@@ -30,6 +30,9 @@ class AdminReservationAcceptanceTest {
     @BeforeEach
     void setUp() {
         RestAssured.port = port;
+        long managerId = DbFixtures.insertManager(jdbcTemplate, MANAGER_NAME);
+        long storeId = DbFixtures.defaultStoreId(jdbcTemplate);
+        DbFixtures.assignManager(jdbcTemplate, storeId, managerId);
     }
 
     @Test
@@ -101,6 +104,32 @@ class AdminReservationAcceptanceTest {
     }
 
     @Test
+    void GET_admin_reservations_담당하는_매장의_예약만_반환한다() {
+        Scenario.reservation(jdbcTemplate).member("브라운").save();
+        insertReservationInOtherStore("2026-05-09");
+
+        RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
+                .when().get("/admin/reservations")
+                .then().log().all()
+                .statusCode(200)
+                .body("reservations.size()", is(1))
+                .body("reservations[0].name", equalTo("브라운"));
+    }
+
+    @Test
+    void DELETE_admin_reservations_담당하지_않는_매장_예약이면_403과_메시지를_반환한다() {
+        long reservationId = insertReservationInOtherStore("2026-05-09");
+
+        RestAssured.given().log().all()
+                .header(AUTHORIZATION, managerBearer())
+                .when().delete("/admin/reservations/" + reservationId)
+                .then().log().all()
+                .statusCode(403)
+                .body("message", equalTo("본인이 관리하는 매장의 예약만 관리할 수 있습니다."));
+    }
+
+    @Test
     void DELETE_admin_reservations_id_없는_id면_404과_메시지를_반환한다() {
         RestAssured.given().log().all()
                 .header(AUTHORIZATION, managerBearer())
@@ -108,6 +137,14 @@ class AdminReservationAcceptanceTest {
                 .then().log().all()
                 .statusCode(404)
                 .body("message", equalTo("예약을(를) 찾을 수 없습니다. id=9999"));
+    }
+
+    private long insertReservationInOtherStore(String date) {
+        long otherStoreId = DbFixtures.insertStore(jdbcTemplate, "잠실점");
+        long userId = DbFixtures.insertMember(jdbcTemplate, "타매장유저");
+        long themeId = DbFixtures.insertTheme(jdbcTemplate, "타매장테마");
+        long timeId = DbFixtures.insertTime(jdbcTemplate, "11:00");
+        return DbFixtures.insertReservationInStore(jdbcTemplate, userId, themeId, date, timeId, otherStoreId);
     }
 
     private String managerBearer() {

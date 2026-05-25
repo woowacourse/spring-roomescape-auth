@@ -3,6 +3,8 @@ package roomescape.repository;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -21,6 +23,20 @@ import roomescape.domain.User;
 
 @Repository
 public class ReservationJdbcRepository implements ReservationRepository {
+
+    private static final String SELECT_BASE = """
+            select r.id, r.date,
+                   u.id as u_id, u.username as u_username, u.password as u_password,
+                   u.name as u_name, u.role as u_role,
+                   t.id as time_id, t.start_at,
+                   th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
+                   s.id as store_id, s.name as store_name
+            from reservation r
+            join users u on r.user_id = u.id
+            join reservation_time t on r.time_id = t.id
+            join theme th on r.theme_id = th.id
+            join store s on r.store_id = s.id
+            """;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -64,87 +80,52 @@ public class ReservationJdbcRepository implements ReservationRepository {
     }
 
     @Override
-    public List<Reservation> findAll(int limit, int offset) {
-        String sql = """
-                select r.id, r.date,
-                       u.id as u_id, u.username as u_username, u.password as u_password,
-                       u.name as u_name, u.role as u_role,
-                       t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
-                       s.id as store_id, s.name as store_name
-                from reservation r
-                join users u on r.user_id = u.id
-                join reservation_time t on r.time_id = t.id
-                join theme th on r.theme_id = th.id
-                join store s on r.store_id = s.id
-                order by r.id
-                limit ? offset ?
-                """;
-        return jdbcTemplate.query(sql, rowMapper, limit, offset);
+    public List<Reservation> findAllByStoreIds(List<Long> storeIds, int limit, int offset) {
+        if (storeIds.isEmpty()) {
+            return List.of();
+        }
+        String sql = SELECT_BASE
+                + " where s.id in (" + placeholders(storeIds.size()) + ")"
+                + " order by r.id limit ? offset ?";
+        List<Object> args = new ArrayList<>(storeIds);
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query(sql, rowMapper, args.toArray());
     }
 
     @Override
-    public List<Reservation> findAllByName(String name, int limit, int offset) {
-        String sql = """
-                select r.id, r.date,
-                       u.id as u_id, u.username as u_username, u.password as u_password,
-                       u.name as u_name, u.role as u_role,
-                       t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
-                       s.id as store_id, s.name as store_name
-                from reservation r
-                join users u on r.user_id = u.id
-                join reservation_time t on r.time_id = t.id
-                join theme th on r.theme_id = th.id
-                join store s on r.store_id = s.id
-                where u.name = ?
-                order by r.id
-                limit ? offset ?
-                """;
-        return jdbcTemplate.query(sql, rowMapper, name, limit, offset);
+    public List<Reservation> findAllByStoreIdsAndName(List<Long> storeIds, String name, int limit, int offset) {
+        if (storeIds.isEmpty()) {
+            return List.of();
+        }
+        String sql = SELECT_BASE
+                + " where s.id in (" + placeholders(storeIds.size()) + ") and u.name = ?"
+                + " order by r.id limit ? offset ?";
+        List<Object> args = new ArrayList<>(storeIds);
+        args.add(name);
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query(sql, rowMapper, args.toArray());
     }
 
     @Override
     public List<Reservation> findAllByUserId(Long userId) {
-        String sql = """
-                select r.id, r.date,
-                       u.id as u_id, u.username as u_username, u.password as u_password,
-                       u.name as u_name, u.role as u_role,
-                       t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
-                       s.id as store_id, s.name as store_name
-                from reservation r
-                join users u on r.user_id = u.id
-                join reservation_time t on r.time_id = t.id
-                join theme th on r.theme_id = th.id
-                join store s on r.store_id = s.id
-                where u.id = ?
-                order by r.id
-                """;
+        String sql = SELECT_BASE + " where u.id = ? order by r.id";
         return jdbcTemplate.query(sql, rowMapper, userId);
     }
 
     @Override
     public Optional<Reservation> findById(Long id) {
-        String sql = """
-                select r.id, r.date,
-                       u.id as u_id, u.username as u_username, u.password as u_password,
-                       u.name as u_name, u.role as u_role,
-                       t.id as time_id, t.start_at,
-                       th.id as theme_id, th.name as theme_name, th.description, th.thumbnail_image_url,
-                       s.id as store_id, s.name as store_name
-                from reservation r
-                join users u on r.user_id = u.id
-                join reservation_time t on r.time_id = t.id
-                join theme th on r.theme_id = th.id
-                join store s on r.store_id = s.id
-                where r.id = ?
-                """;
+        String sql = SELECT_BASE + " where r.id = ?";
         try {
             return Optional.ofNullable(jdbcTemplate.queryForObject(sql, rowMapper, id));
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
+    }
+
+    private String placeholders(int count) {
+        return String.join(", ", Collections.nCopies(count, "?"));
     }
 
     @Override

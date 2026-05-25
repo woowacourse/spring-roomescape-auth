@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import roomescape.dto.reservation.ReservationResponses;
+import roomescape.infrastructure.LoginUserId;
 import roomescape.service.ReservationService;
 
 @Validated
@@ -27,16 +28,17 @@ public class AdminReservationController {
 
     @GetMapping
     public ResponseEntity<ReservationResponses> readReservations(
+            @LoginUserId Long managerId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(required = false) @Size(min = 1) String name
     ) {
-        return ResponseEntity.ok(reservationService.getReservations(page, size, name));
+        return ResponseEntity.ok(reservationService.getReservations(page, size, name, managerId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteReservation(@PathVariable Long id) {
-        reservationService.deleteReservation(id);
+    public ResponseEntity<Void> deleteReservation(@LoginUserId Long managerId, @PathVariable Long id) {
+        reservationService.deleteReservation(id, managerId);
         return ResponseEntity.ok().build();
     }
 }

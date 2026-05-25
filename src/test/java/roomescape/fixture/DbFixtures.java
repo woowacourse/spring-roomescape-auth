@@ -66,9 +66,18 @@ public final class DbFixtures {
     }
 
     public static long insertReservation(JdbcTemplate jdbc, long userId, long themeId, String date, long timeId) {
+        return insertReservationInStore(jdbc, userId, themeId, date, timeId, defaultStoreId(jdbc));
+    }
+
+    public static long insertReservationInStore(
+            JdbcTemplate jdbc, long userId, long themeId, String date, long timeId, long storeId) {
         return insertAndReturnKey(jdbc, "reservation", Map.of(
                 "user_id", userId, "theme_id", themeId, "date", LocalDate.parse(date), "time_id", timeId,
-                "store_id", defaultStoreId(jdbc)));
+                "store_id", storeId));
+    }
+
+    public static void assignManager(JdbcTemplate jdbc, long storeId, long userId) {
+        jdbc.update("INSERT INTO store_managers(store_id, user_id) VALUES (?, ?)", storeId, userId);
     }
 
     public static String memberBearer(JdbcTemplate jdbc, String name) {
