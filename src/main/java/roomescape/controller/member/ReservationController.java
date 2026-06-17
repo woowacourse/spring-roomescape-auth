@@ -1,0 +1,84 @@
+package roomescape.controller.member;
+
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import roomescape.common.auth.Login;
+import roomescape.common.auth.LoginMember;
+import roomescape.controller.dto.request.ReservationRequest;
+import roomescape.controller.dto.response.ReservationDetailResponses;
+import roomescape.controller.dto.response.ReservationResponse;
+import roomescape.service.ReservationService;
+import roomescape.service.dto.command.ReservationCommand;
+import roomescape.service.dto.result.ReservationDetailResults;
+import roomescape.service.dto.result.ReservationResult;
+
+@RestController
+@RequestMapping("/reservations")
+public class ReservationController {
+
+    private final ReservationService reservationService;
+
+    public ReservationController(ReservationService reservationService) {
+        this.reservationService = reservationService;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ReservationResponse>> read() {
+        List<ReservationResponse> response = reservationService.findReservations().stream()
+                .map(ReservationResponse::from)
+                .toList();
+
+        return ResponseEntity.ok().body(response);
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<ReservationDetailResponses> readMine(@Login LoginMember member) {
+        ReservationDetailResults result = reservationService.findReservationDetailsByMemberId(member.id());
+
+        ReservationDetailResponses response = ReservationDetailResponses.from(result);
+
+        return ResponseEntity.ok().body(response);
+    }
+
+    @PostMapping
+    public ResponseEntity<ReservationResponse> create(@Valid @RequestBody ReservationRequest request,
+                                                      @Login LoginMember member) {
+        ReservationResult result = reservationService.reserve(ReservationCommand.of(request, member));
+        ReservationResponse response = ReservationResponse.from(result);
+
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(response.id())
+                .toUri();
+
+        return ResponseEntity.created(location).body(response);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ReservationResponse> update(@PathVariable Long id,
+                                                      @Valid @RequestBody ReservationRequest request,
+                                                      @Login LoginMember member) {
+        ReservationResult result = reservationService.changeReservationSlot(id,
+                ReservationCommand.of(request, member));
+        ReservationResponse response = ReservationResponse.from(result);
+
+        return ResponseEntity.ok().body(response);
+    }
+
+    @DeleteMapping(value = "/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id, @Login LoginMember member) {
+        reservationService.cancelReservation(id, member.id());
+        return ResponseEntity.noContent().build();
+    }
+}
