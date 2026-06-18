@@ -1,0 +1,59 @@
+DROP TABLE IF EXISTS reservation_waiting;
+DROP TABLE IF EXISTS reservation;
+DROP TABLE IF EXISTS reservation_time;
+DROP TABLE IF EXISTS theme;
+DROP TABLE IF EXISTS users;
+
+CREATE TABLE users (
+    id          BIGINT AUTO_INCREMENT,
+    login_id    VARCHAR(50)  NOT NULL,
+    password    VARCHAR(255) NOT NULL,
+    name        VARCHAR(100) NOT NULL,
+    role        VARCHAR(20)  NOT NULL,
+
+    CONSTRAINT pk_user_id PRIMARY KEY (id),
+    CONSTRAINT uq_user_login_id UNIQUE (login_id)
+);
+
+CREATE TABLE theme
+(
+    id            BIGINT       NOT NULL AUTO_INCREMENT,
+    name          VARCHAR(255) NOT NULL,
+    thumbnail_url VARCHAR(255),
+    description   VARCHAR(500),
+    PRIMARY KEY (id)
+);
+
+
+CREATE TABLE reservation_time
+(
+    id       BIGINT NOT NULL AUTO_INCREMENT,
+    start_at TIME   NOT NULL,
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE reservation
+(
+    id       BIGINT       NOT NULL AUTO_INCREMENT,
+    name     VARCHAR(255) NOT NULL,
+    date     DATE         NOT NULL,
+    time_id  BIGINT       NOT NULL,
+    theme_id BIGINT       NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY (time_id) REFERENCES reservation_time (id) ON DELETE RESTRICT,
+    FOREIGN KEY (theme_id) REFERENCES theme (id) ON DELETE RESTRICT,
+    CONSTRAINT slot UNIQUE (date, time_id, theme_id)
+);
+
+CREATE TABLE reservation_waiting
+(
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    name       VARCHAR(255) NOT NULL,
+    date       DATE         NOT NULL,
+    time_id    BIGINT       NOT NULL,
+    theme_id   BIGINT       NOT NULL,
+    created_at DATETIME     NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY (time_id) REFERENCES reservation_time (id) ON DELETE RESTRICT,
+    FOREIGN KEY (theme_id) REFERENCES theme (id) ON DELETE RESTRICT
+);
