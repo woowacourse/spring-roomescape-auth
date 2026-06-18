@@ -1,0 +1,117 @@
+package roomescape.controller.admin;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import roomescape.auth.SessionConstants;
+import roomescape.domain.member.Role;
+
+import roomescape.domain.Reservation;
+import roomescape.domain.ReservationSlot;
+import roomescape.domain.ReservationTime;
+import roomescape.domain.Theme;
+import roomescape.service.ReservationService;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(AdminReservationController.class)
+class AdminReservationControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private ReservationService reservationService;
+
+    @Test
+    void 예약_목록을_조회한다() throws Exception {
+        given(reservationService.findAll())
+                .willReturn(List.of(reservation()));
+
+        mockMvc.perform(get("/admin/reservations").sessionAttr(SessionConstants.LOGIN_MEMBER_ID, 1L).sessionAttr(SessionConstants.LOGIN_MEMBER_ROLE, Role.ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].name").value("브라운"))
+                .andExpect(jsonPath("$[0].date").value("2099-01-01"))
+                .andExpect(jsonPath("$[0].time.id").value(1))
+                .andExpect(jsonPath("$[0].theme.id").value(1))
+                .andExpect(jsonPath("$[0].theme.name").value("테마"));
+
+        verify(reservationService, times(1)).findAll();
+        verifyNoMoreInteractions(reservationService);
+    }
+
+    @Test
+    void 관리자_예약을_생성한다() throws Exception {
+        given(reservationService.createByAdmin(
+                eq(1L),
+                eq(LocalDate.of(2099, 1, 1)),
+                eq(1L),
+                eq(1L)))
+                .willReturn(reservation());
+
+        mockMvc.perform(post("/admin/reservations").sessionAttr(SessionConstants.LOGIN_MEMBER_ID, 1L).sessionAttr(SessionConstants.LOGIN_MEMBER_ROLE, Role.ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/admin/reservations/1"))
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("브라운"));
+
+        verify(reservationService, times(1)).createByAdmin(
+                1L,
+                LocalDate.of(2099, 1, 1),
+                1L,
+                1L);
+        verifyNoMoreInteractions(reservationService);
+    }
+
+    @Test
+    void 예약을_삭제한다() throws Exception {
+        mockMvc.perform(delete("/admin/reservations/1").sessionAttr(SessionConstants.LOGIN_MEMBER_ID, 1L).sessionAttr(SessionConstants.LOGIN_MEMBER_ROLE, Role.ADMIN))
+                .andExpect(status().isNoContent());
+
+        verify(reservationService, times(1)).deleteByAdmin(eq(1L), any(LocalDateTime.class));
+        verifyNoMoreInteractions(reservationService);
+    }
+
+    @Test
+    void 삭제_id가_양수가_아니면_에러_응답() throws Exception {
+        mockMvc.perform(delete("/admin/reservations/0").sessionAttr(SessionConstants.LOGIN_MEMBER_ID, 1L).sessionAttr(SessionConstants.LOGIN_MEMBER_ROLE, Role.ADMIN))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.detail").value("id는 양수이어야 합니다."));
+
+        verifyNoMoreInteractions(reservationService);
+    }
+
+    private String validRequest() {
+        return """
+                {
+                  "memberId": 1,
+                  "date": "2099-01-01",
+                  "timeId": 1,
+                  "themeId": 1
+                }
+                """;
+    }
+
+    private Reservation reservation() {
+        ReservationTime time = new ReservationTime(1L, LocalTime.of(10, 0));
+        Theme theme = new Theme(1L, "테마", "설명", "썸네일");
+        return new Reservation(1L, "브라운", new ReservationSlot(LocalDate.of(2099, 1, 1), time, theme));
+    }
+}
